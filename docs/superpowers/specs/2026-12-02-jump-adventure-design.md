@@ -93,6 +93,7 @@ The existing gamepad host, Minesweeper module/view, and BSP stay unchanged.
 - Walk speed: 1.0 px/step; run speed: 1.6 px/step.
 - Jump velocity: -4.5 px/step; gravity: 0.20 px/step; max fall: 6.0 px/step.
 - Releasing A while rising cuts upward velocity for variable jump height.
+- Double jump: one extra jump is available after leaving the ground; it resets on landing or a successful stomp. The second jump uses the same upward velocity.
 - Horizontal movement: direct target velocity from direction and run state.
 - Collision: move X, resolve solid tiles and moving platforms; move Y, resolve and set ground state.
 - Spring: landing sets a higher upward velocity (about -6.0 px/step).
@@ -177,7 +178,7 @@ The existing gamepad host, Minesweeper module/view, and BSP stay unchanged.
 
 Add `tests/test_jump_game.c` to `./tools/validate.sh --static`:
 
-- gravity, jump, variable jump cut, walk/run speeds;
+- gravity, jump, double jump, variable jump cut, walk/run speeds;
 - solid tile collision, ground detection, wall/ceiling stops;
 - pit/spike death, lives, checkpoint respawn;
 - coin collection and score;

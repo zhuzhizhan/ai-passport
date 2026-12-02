@@ -60,6 +60,7 @@ extern const jg_level_t jg_levels[JG_LEVEL_COUNT];
 typedef struct {
     int32_t x, y, vx, vy;
     bool on_ground, facing_right;
+    bool can_air_jump;
     int8_t on_mover;
 } jg_player_t;
 

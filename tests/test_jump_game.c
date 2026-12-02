@@ -104,9 +104,38 @@ static void test_enemy_damage_and_stomp(void)
     g.player.vx = 0;
     g.player.vy = F(1.0);
     g.player.on_ground = false;
+    g.player.can_air_jump = false;
     tick(&g, 0, 0, 4000);
     assert(!g.enemies[0].alive);
     assert(g.score >= 200);
+    assert(g.player.can_air_jump);
+}
+
+static void test_double_jump(void)
+{
+    jg_game_t g;
+    jg_start(&g, 0, 0);
+    settle(&g);
+    assert(g.player.can_air_jump);
+
+    tick(&g, 1u << 0, 0, 1000);
+    assert(g.player.vy < 0);
+    assert(g.player.can_air_jump);
+
+    tick(&g, 0, 0, 1016);
+    int32_t vy = g.player.vy;
+    tick(&g, 1u << 0, 0, 1032);
+    assert(g.player.vy < vy);
+    assert(!g.player.can_air_jump);
+
+    tick(&g, 0, 0, 1048);
+    g.player.vy = 0;
+    tick(&g, 1u << 0, 0, 1064);
+    assert(g.player.vy > 0);
+
+    for (int i = 0; i < 80 && !g.player.on_ground; ++i)
+        tick(&g, 0, 0, 1100 + (uint32_t)i * 16);
+    assert(g.player.on_ground && g.player.can_air_jump);
 }
 
 static void test_spring(void)
@@ -233,6 +262,7 @@ int main(void)
     test_levels();
     test_gravity_and_ground();
     test_jump_and_run();
+    test_double_jump();
     test_coins();
     test_enemy_damage_and_stomp();
     test_spring();

@@ -413,3 +413,11 @@ Unverified: remaining board, instrument, or user checks
 - The shield absorbs one enemy side hit or spike hit and is shown in the HUD.
 - Add the new tiles to all three levels and draw the power-up entity.
 - Extend `tests/test_jump_game.c` with brick break, item release, shield pickup, and shield absorption cases.
+
+
+## Enhancement: double jump
+
+- Add one air jump after leaving the ground.
+- Reset the air jump on landing and on a successful stomp.
+- Use the same jump velocity as the ground jump.
+- Extend `tests/test_jump_game.c` with ground jump -> air jump -> no third jump -> landing reset.

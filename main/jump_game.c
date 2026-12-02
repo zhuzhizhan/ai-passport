@@ -56,6 +56,7 @@ static void respawn(jg_game_t *g)
     g->player.vy = 0;
     g->player.on_ground = false;
     g->player.on_mover = -1;
+    g->player.can_air_jump = true;
 }
 
 static void spawn_item(jg_game_t *g, int tx, int ty)
@@ -306,6 +307,7 @@ static bool enemy_collision(jg_game_t *g, uint32_t now)
         if (g->player.vy > 0 && player_bottom - e->y < 10 * FP_ONE) {
             e->alive = false;
             g->player.vy = -FP(3.5);
+            g->player.can_air_jump = true;
             g->score += 200;
             touch(g);
         } else if (g->shield) {
@@ -378,6 +380,7 @@ void jg_start(jg_game_t *g, uint8_t level, uint32_t now)
     g->start_ms = now;
     g->revision = 1;
     g->player.on_mover = -1;
+    g->player.can_air_jump = true;
 
     for (uint8_t r = 0; r < l->rect_count; ++r) {
         const jg_rect_t *rect = &l->rects[r];
@@ -487,9 +490,16 @@ jg_action_t jg_step(jg_game_t *g, uint32_t buttons, uint8_t dir, uint32_t now)
 
     bool was_ground = g->player.on_ground;
     g->player.on_ground = false;
-    if ((pressed & (1u << 0)) && was_ground) {
-        g->player.vy = JUMP_VY;
-        g->player.on_mover = -1;
+    if (pressed & (1u << 0)) {
+        if (was_ground) {
+            g->player.vy = JUMP_VY;
+            g->player.on_mover = -1;
+            g->player.can_air_jump = true;
+        } else if (g->player.can_air_jump) {
+            g->player.vy = JUMP_VY;
+            g->player.on_mover = -1;
+            g->player.can_air_jump = false;
+        }
     }
     if (!(buttons & (1u << 0)) && g->player.vy < JUMP_CUT)
         g->player.vy = JUMP_CUT;
@@ -506,6 +516,7 @@ jg_action_t jg_step(jg_game_t *g, uint32_t buttons, uint8_t dir, uint32_t now)
 
     move_x(g, g->player.vx);
     move_y(g, g->player.vy);
+    if (g->player.on_ground) g->player.can_air_jump = true;
     update_items(g);
 
     update_enemies(g);
