@@ -17,7 +17,7 @@
 
 | 文件 | 格式 | 用途与来源 |
 | --- | --- | --- |
-| [`fonts/gamepad_cjk_16.c`](fonts/gamepad_cjk_16.c)、[`fonts/gamepad_cjk_20.c`](fonts/gamepad_cjk_20.c)、[`fonts/gamepad_cjk_24.c`](fonts/gamepad_cjk_24.c) | LVGL 4bpp 点阵字体，16/20/24 px | 由 [`tools/generate_gamepad_fonts.py`](../tools/generate_gamepad_fonts.py) 从 Noto Sans CJK SC（SIL OFL 1.1）生成，源版本 `f8d157532fbfaeda587e826d4cd5b21a49186f7c`，SHA-256 `2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`。包含可打印 ASCII 与 `main/gamepad_text.h` 中的中文文案；由 `main/CMakeLists.txt` 编译。 |
+| [`fonts/gamepad_cjk_16.c`](fonts/gamepad_cjk_16.c)、[`fonts/gamepad_cjk_20.c`](fonts/gamepad_cjk_20.c)、[`fonts/gamepad_cjk_24.c`](fonts/gamepad_cjk_24.c) | LVGL 4bpp 点阵字体，16/20/24 px | 由 [`tools/generate_gamepad_fonts.py`](../tools/generate_gamepad_fonts.py) 从 Noto Sans CJK SC（SIL OFL 1.1）生成，源版本 `f8d157532fbfaeda587e826d4cd5b21a49186f7c`，SHA-256 `2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`。包含可打印 ASCII 与 `main/gamepad_text.h` 中的手柄和扫雷中文文案；由 `main/CMakeLists.txt` 编译。 |
 
 ## 图片（images）
 
