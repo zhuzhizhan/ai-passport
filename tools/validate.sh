@@ -136,6 +136,10 @@ run_static_checks() {
         tests/test_gamepad_ui.c main/gamepad_ui.c \
         -o "${test_dir}/test_gamepad_ui"
     "${test_dir}/test_gamepad_ui"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+        tests/test_minesweeper.c main/minesweeper.c \
+        -o "${test_dir}/test_minesweeper"
+    "${test_dir}/test_minesweeper"
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_battery_profile.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_deep_sleep_contract.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_gamepad_main_contract.py
