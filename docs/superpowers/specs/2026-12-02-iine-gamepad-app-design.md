@@ -7,6 +7,7 @@
 - Date: 2026-12-02
 - Status: approved design, ready for implementation planning
 - Reference: [1ikeMcFlurry/esp32c3-iine-gamepad](https://github.com/1ikeMcFlurry/esp32c3-iine-gamepad) (MIT), branch `codex/main`
+- UI copy note: this English document describes labels in English; the exact Simplified Chinese strings live in the linked `zh_CN` document and must match the generated font inventory.
 
 ## 1. Summary
 
@@ -87,28 +88,28 @@ The screen is 240x320 with a 30 px rounded-corner mask. Content keeps at least a
 ### 6.1 Pages
 
 1. **Device list**
-   - Title "良值手柄"; status badge "搜索中", "重试", or "不支持".
+   - Title "IINE Gamepad"; status badge "Scanning", "Retry", or "Unsupported".
    - Instruction card: hold Pairing + A for about 3 seconds, then select `IINE GAMEPAD`.
-   - Up to four device rows with name, short address, RSSI, and "已配对"; selected row is blue.
-   - Fixed rows for "刷新设备列表" and "查看所有蓝牙设备/只看手柄".
+   - Up to four device rows with name, short address, RSSI, and "Paired"; selected row is blue.
+   - Fixed rows for "Refresh device list" and "Show all Bluetooth devices / Gamepads only".
    - Footer hints for selection and long-press unpair.
 2. **Connecting**
-   - Title "连接手柄"; badge "配对中"; active device name.
+   - Title "Connect Gamepad"; badge "Pairing"; active device name.
    - Four steps: connect BLE, pair/encrypt, read input service, enter live view.
    - Footer: keep the controller in pairing mode; long-press OK cancels.
 3. **Live input, graphic view**
-   - Left and right stick discs, D-pad, A/B/X/Y diamond, L/R/ZL/ZR, and a bottom strip with −/＋/L3/R3.
+   - Left and right stick discs, D-pad, A/B/X/Y diamond, L/R/ZL/ZR, and a bottom strip with -/+/L3/R3.
    - Held controls are blue; a control released within about 600 ms keeps a pale-blue cue.
    - Axis/coordinate values are secondary text.
 4. **Live input, raw-data view**
    - Same page toggled by a short OK press.
    - Shows received count, CRC/bad-frame count, report ID, and length.
    - Fifteen bytes in a three-column grid; changed bytes highlight.
-   - Shows the IINE handshake stage and an explicit "未识别" state when the layout is unknown.
+   - Shows the IINE handshake stage and an explicit "Unrecognized" state when the layout is unknown.
 5. **Unpair confirmation**
    - Device name and explanation.
-   - Red action "短按确定：移除配对".
-   - Footer "长按确定：保留配对并返回".
+   - Red action "Short OK: remove pairing".
+   - Footer "Long OK: keep pairing and return".
 
 ### 6.2 Navigation
 
@@ -187,14 +188,14 @@ CONFIG_BT_CTRL_BLE_MAX_ACT=2
 | NVS or NimBLE host initialization failure | Chinese error page; log the cause; require restart; no automatic erase. |
 | Scan completion with no selection | Rescan after 2 seconds; keep saved peers. |
 | Connect, security, or discovery timeout (45 s) | Terminate, clear input, show error, rescan after 2 seconds. |
-| Peer requires a passkey | Show "需要密码，请切换配对 + A 模式"; do not open an input dialog. |
+| Peer requires a passkey | Show "Passkey required; switch to Pairing + A mode"; do not open an input dialog. |
 | Bond missing / repeat pairing | Delete stale peer keys and request re-pairing. |
 | Unknown IINE identity or unsupported HID map | Stay connected; show raw bytes and counters; do not claim compatibility. |
 | Disconnect | Clear input and press cues, return to the list, rescan. |
 | Command queue full | Show a retry message; never block the BLE host. |
 | Input event queue full | Drop and count the event; log a warning. |
 | Report longer than 64 bytes | Ignore the report and log its length. |
-| No IINE input for 12 seconds after entering test mode | Show "已连接，尚无输入". |
+| No IINE input for 12 seconds after entering test mode | Show "Connected, no input yet". |
 
 ## 9. Out of scope
 
