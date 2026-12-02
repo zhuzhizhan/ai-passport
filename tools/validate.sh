@@ -132,6 +132,10 @@ run_static_checks() {
         tests/test_hid_input.c main/hid_input.c \
         -o "${test_dir}/test_hid_input"
     "${test_dir}/test_hid_input"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+        tests/test_gamepad_ui.c main/gamepad_ui.c \
+        -o "${test_dir}/test_gamepad_ui"
+    "${test_dir}/test_gamepad_ui"
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_battery_profile.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_deep_sleep_contract.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_key_wake_contract.py

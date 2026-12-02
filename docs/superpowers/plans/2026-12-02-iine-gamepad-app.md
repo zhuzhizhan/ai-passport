@@ -168,8 +168,8 @@ In `tests/test_gamepad_ui.c`:
 static void test_display_name(void)
 {
     char out[16];
-    gamepad_ui_display_name("IINE \xE6\x89\x8B", out, sizeof(out));
-    assert(!strcmp(out, "IINE ??"));
+    gamepad_ui_display_name("Invalid \xF0\x9F", out, sizeof(out));
+    assert(!strcmp(out, "Invalid ??"));
     gamepad_ui_display_name(NULL, out, sizeof(out));
     assert(!out[0]);
 }
