@@ -14,6 +14,7 @@ idf_component_register(
          "jump_game.c"
          "jump_levels.c"
          "jump_store.c"
+         "jump_view.c"
     INCLUDE_DIRS "."
     REQUIRES bsp bt esp_hw_support esp_timer nvs_flash
 )
