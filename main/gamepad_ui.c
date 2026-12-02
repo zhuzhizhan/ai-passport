@@ -144,7 +144,7 @@ ui_action_t gamepad_ui_key(gamepad_ui_t *ui, int key, bool long_press)
                 else { ui->show_all = !ui->show_all; ui->selected = 0; }
             }
         }
-    } else if (ui->page == UI_LIVE && ui->vendor && key == 2 && !long_press) {
+    } else if (ui->page == UI_LIVE && key == 2 && !long_press) {
         ui->raw_view = !ui->raw_view;
     } else if (key == 2 && long_press) {
         action.send = true;

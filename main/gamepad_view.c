@@ -341,12 +341,12 @@ static void update_devices(const gamepad_ui_t *ui, uint32_t now)
                           (uint32_t)(now - ui->seen_ms[indices[index]]) < 15000;
             if (online) {
                 snprintf(detail, sizeof(detail), "%02X:%02X:%02X  %d dBm  %s",
-                         peer->address[2], peer->address[1], peer->address[0],
+                         (unsigned)peer->address[2], (unsigned)peer->address[1], (unsigned)peer->address[0],
                          peer->rssi,
                          peer->saved ? TXT_LIST_SAVED : TXT_LIST_SELECTABLE);
             } else {
                 snprintf(detail, sizeof(detail), "%02X:%02X:%02X  %s",
-                         peer->address[2], peer->address[1], peer->address[0],
+                         (unsigned)peer->address[2], (unsigned)peer->address[1], (unsigned)peer->address[0],
                          peer->saved ? TXT_LIST_SAVED_DETAIL : TXT_LIST_LOST_DETAIL);
             }
             lv_label_set_text(s_row_detail[row], detail);
@@ -425,9 +425,9 @@ static void update_raw(const gamepad_ui_t *ui, uint32_t now)
              (unsigned long)ui->packets, (unsigned long)ui->bad_packets);
     lv_label_set_text(s_raw_summary[0], summary);
     snprintf(summary, sizeof(summary), TXT_RAW_CHANGED,
-             (unsigned long)ui->reports, ui->raw_length);
+             (unsigned long)ui->reports, (unsigned)ui->raw_length);
     lv_label_set_text(s_raw_summary[1], summary);
-    snprintf(summary, sizeof(summary), TXT_RAW_REPORT, ui->report_id, ui->raw_length);
+    snprintf(summary, sizeof(summary), TXT_RAW_REPORT, (unsigned)ui->report_id, (unsigned)ui->raw_length);
     lv_label_set_text(s_raw_report, summary);
 
     for (int i = 0; i < 15; ++i) {
@@ -438,7 +438,7 @@ static void update_raw(const gamepad_ui_t *ui, uint32_t now)
                                   lv_color_hex(changed ? C_BLUE : C_WHITE), 0);
         set_text_color(s_raw_text[i], changed ? C_WHITE : present ? C_INK : C_MUTED);
         char value[16];
-        if (present) snprintf(value, sizeof(value), "%02d: %02X", i, ui->raw[i]);
+        if (present) snprintf(value, sizeof(value), "%02d: %02X", i, (unsigned)ui->raw[i]);
         else snprintf(value, sizeof(value), "%02d: --", i);
         lv_label_set_text(s_raw_text[i], value);
     }

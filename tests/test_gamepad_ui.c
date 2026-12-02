@@ -81,6 +81,18 @@ static void test_input(void)
     gamepad_ui_event(&ui,&e,0);
     assert(ui.reports==0 && ui.input.axes_present==0 && ui.input.buttons==0 && ui.input.hat==-1);
 }
+static void test_generic_raw_toggle(void)
+{
+    gamepad_ui_t ui;
+    gamepad_ui_init(&ui);
+    gamepad_event_t e={.type=GAMEPAD_LINK,.link=GP_READY};
+    gamepad_ui_event(&ui,&e,0);
+    assert(ui.page==UI_LIVE && !ui.raw_view);
+    gamepad_ui_key(&ui,2,false);
+    assert(ui.raw_view);
+    gamepad_ui_key(&ui,2,false);
+    assert(!ui.raw_view);
+}
 static void test_display_name(void)
 {
     char out[16];
@@ -114,6 +126,6 @@ static void test_private(void)
 }
 int main(void)
 {
-    test_selection(); test_input(); test_display_name(); test_private();
+    test_selection(); test_input(); test_generic_raw_toggle(); test_display_name(); test_private();
     puts("UI tests passed: selection, forget/cancel, capacity, axes, hat, disconnect, ASCII names");
 }
