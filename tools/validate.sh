@@ -124,6 +124,14 @@ run_static_checks() {
             -o "${test_dir}/test_demo_${demo}_runtime"
         "${test_dir}/test_demo_${demo}_runtime"
     done
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+        tests/test_iine_protocol.c main/iine_protocol.c \
+        -o "${test_dir}/test_iine_protocol"
+    "${test_dir}/test_iine_protocol" tests/fixtures/l1241_fw2702_input.txt
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+        tests/test_hid_input.c main/hid_input.c \
+        -o "${test_dir}/test_hid_input"
+    "${test_dir}/test_hid_input"
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_battery_profile.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_deep_sleep_contract.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_key_wake_contract.py
