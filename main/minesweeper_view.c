@@ -9,7 +9,14 @@
 #define C_FLAG   0xFFB23E
 
 static lv_obj_t *s_screen;
-static lv_obj_t *s_page_need;
+static lv_obj_t *s_page_connect;
+static lv_obj_t *s_connect_badge_box;
+static lv_obj_t *s_connect_badge_label;
+static lv_obj_t *s_connect_hint;
+static lv_obj_t *s_connect_status;
+static lv_obj_t *s_connect_row[4];
+static lv_obj_t *s_connect_name[4];
+static lv_obj_t *s_connect_detail[4];
 static lv_obj_t *s_page_diff;
 static lv_obj_t *s_page_game;
 static lv_obj_t *s_battery;
@@ -33,7 +40,7 @@ static ms_game_t s_game;
 static uint32_t s_draw_revision;
 static int s_draw_level = -1;
 static uint32_t s_last_seconds = UINT32_MAX;
-static ms_view_page_t s_last_page = MS_VIEW_NEED_GAMEPAD;
+static ms_view_page_t s_last_page = MS_VIEW_CONNECT;
 
 static const char *const s_level_name[MS_LEVEL_COUNT] = {
     TXT_MS_EASY, TXT_MS_MEDIUM, TXT_MS_HARD,
@@ -145,22 +152,28 @@ static void board_draw(lv_event_t *event)
     }
 }
 
-static void build_need_page(void)
+static void build_connect_page(void)
 {
-    s_page_need = app_ui_box(s_screen, 0, 0, 240, 320, APP_BG, 0);
-    lv_obj_add_flag(s_page_need, LV_OBJ_FLAG_HIDDEN);
-    app_ui_header(s_page_need, TXT_MS_TITLE, TXT_MS_NOT_CONNECTED, APP_RED, NULL, NULL);
+    s_page_connect = app_ui_box(s_screen, 0, 0, 240, 320, APP_BG, 0);
+    lv_obj_add_flag(s_page_connect, LV_OBJ_FLAG_HIDDEN);
+    app_ui_header(s_page_connect, TXT_CONNECT_TITLE, TXT_BADGE_SCANNING,
+                  APP_BLUE, &s_connect_badge_box, &s_connect_badge_label);
 
-    lv_obj_t *card = app_ui_box(s_page_need, 20, 96, 200, 116, APP_WHITE, 8);
-    lv_obj_t *title = app_ui_text(card, TXT_MS_NEED_TITLE, &gamepad_cjk_20,
-                                  APP_INK, 0, 0, 200);
-    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 14);
-    lv_obj_t *hint = app_ui_text(card, TXT_MS_NEED_HINT, &gamepad_cjk_16,
-                                 APP_MUTED, 0, 0, 200);
-    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 54);
-    app_ui_footer(s_page_need, TXT_MS_NEED_FOOTER, NULL);
+    lv_obj_t *card = app_ui_box(s_page_connect, 14, 46, 212, 64, APP_PALE, 7);
+    s_connect_hint = app_ui_text_wrap(card, TXT_LIST_HINT, &gamepad_cjk_16,
+                                      APP_INK, 8, 4, 196);
+    s_connect_status = app_ui_text(card, TXT_LIST_EMPTY, &gamepad_cjk_16,
+                                   APP_MUTED, 8, 42, 196);
+
+    for (int i = 0; i < 4; ++i) {
+        s_connect_row[i] = app_ui_box(s_page_connect, 14, 116 + i * 36,
+                                      212, 34, APP_WHITE, 6);
+        s_connect_name[i] = app_ui_text(s_connect_row[i], "", &gamepad_cjk_16,
+                                        APP_INK, 8, 1, 196);
+        s_connect_detail[i] = app_ui_text(s_connect_row[i], "", &gamepad_cjk_16,
+                                          APP_MUTED, 8, 17, 196);
+    }
+    app_ui_footer(s_page_connect, TXT_FOOTER_LIST, TXT_MS_NEED_FOOTER);
 }
 
 static void build_difficulty_page(void)
@@ -222,7 +235,7 @@ static void build_game_page(void)
 void ms_view_init(void)
 {
     s_screen = app_ui_screen_create();
-    build_need_page();
+    build_connect_page();
     build_difficulty_page();
     build_game_page();
     s_battery = app_ui_battery(s_screen);
@@ -232,6 +245,74 @@ void ms_view_init(void)
 void ms_view_activate(void)
 {
     if (s_screen) lv_screen_load(s_screen);
+}
+
+static void update_connect(const gamepad_ui_t *pad, unsigned selected, uint32_t now)
+{
+    bool passkey = strstr(pad->error, "passkey") != NULL;
+    const char *badge = TXT_BADGE_SCANNING;
+    uint32_t color = APP_BLUE;
+    if (pad->error[0]) {
+        badge = TXT_BADGE_RETRY;
+        color = APP_RED;
+    } else if (pad->link == GP_CONNECTING || pad->link == GP_PAIRING ||
+               pad->link == GP_DISCOVERING) {
+        badge = TXT_BADGE_PAIRING;
+    }
+    lv_label_set_text(s_connect_badge_label, badge);
+    lv_obj_set_style_bg_color(s_connect_badge_box, lv_color_hex(color), 0);
+
+    unsigned indices[GAMEPAD_MAX_PEERS];
+    unsigned n = gamepad_ui_visible(pad, indices);
+    lv_label_set_text(s_connect_status,
+                      passkey ? TXT_ERR_PASSKEY
+                      : pad->error[0] ? TXT_ERR_CONNECT
+                      : n ? TXT_LIST_HINT2 : TXT_LIST_EMPTY);
+
+    unsigned rows = n + 2;
+    if (selected >= rows) selected = rows - 1;
+    unsigned first = selected >= 4 ? selected - 3 : 0;
+    for (unsigned row = 0; row < 4; ++row) {
+        unsigned index = first + row;
+        if (index >= rows) {
+            lv_obj_add_flag(s_connect_row[row], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(s_connect_row[row], LV_OBJ_FLAG_HIDDEN);
+        bool focus = index == selected;
+        lv_obj_set_style_bg_color(s_connect_row[row],
+                                  lv_color_hex(focus ? APP_BLUE : APP_WHITE), 0);
+        if (index < n) {
+            const gamepad_peer_t *peer = &pad->peers[indices[index]];
+            char name[40];
+            gamepad_ui_display_name(peer->name, name, sizeof(name));
+            lv_label_set_text(s_connect_name[row], name);
+            char detail[96];
+            bool online = peer->seen &&
+                          (uint32_t)(now - pad->seen_ms[indices[index]]) < 15000;
+            if (online) {
+                snprintf(detail, sizeof(detail), "%02X:%02X:%02X  %d dBm  %s",
+                         (unsigned)peer->address[2], (unsigned)peer->address[1],
+                         (unsigned)peer->address[0], peer->rssi,
+                         peer->saved ? TXT_LIST_SAVED : TXT_LIST_SELECTABLE);
+            } else {
+                snprintf(detail, sizeof(detail), "%02X:%02X:%02X  %s",
+                         (unsigned)peer->address[2], (unsigned)peer->address[1],
+                         (unsigned)peer->address[0],
+                         peer->saved ? TXT_LIST_SAVED_DETAIL : TXT_LIST_LOST_DETAIL);
+            }
+            lv_label_set_text(s_connect_detail[row], detail);
+        } else if (index == n) {
+            lv_label_set_text(s_connect_name[row], TXT_LIST_REFRESH);
+            lv_label_set_text(s_connect_detail[row], "");
+        } else {
+            lv_label_set_text(s_connect_name[row],
+                              pad->show_all ? TXT_LIST_ONLY_GAMEPAD : TXT_LIST_SHOW_ALL);
+            lv_label_set_text(s_connect_detail[row], "");
+        }
+        app_ui_set_text_color(s_connect_name[row], focus ? APP_WHITE : APP_INK);
+        app_ui_set_text_color(s_connect_detail[row], focus ? APP_WHITE : APP_MUTED);
+    }
 }
 
 static void update_difficulty(unsigned selected, const uint32_t best[MS_LEVEL_COUNT],
@@ -350,23 +431,25 @@ static void update_game(const ms_game_t *game, uint32_t now, bool new_record,
 
 void ms_view_render(ms_view_page_t page, const ms_game_t *game,
                     unsigned difficulty_selected,
+                    const gamepad_ui_t *pad, unsigned connect_selected,
                     const uint32_t best[MS_LEVEL_COUNT],
                     bool has_game, bool new_record,
                     int battery, uint32_t now, bool connected)
 {
-    if (!s_screen || !game) return;
+    if (!s_screen || !game || !pad) return;
     if (battery >= 0) lv_label_set_text_fmt(s_battery, "%d%%", battery);
     else lv_label_set_text(s_battery, "");
 
-    lv_obj_add_flag(s_page_need, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(s_page_connect, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(s_page_diff, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(s_page_game, LV_OBJ_FLAG_HIDDEN);
 
     bool page_changed = s_last_page != page;
     s_last_page = page;
     if (page_changed) s_draw_revision = 0;
-    if (page == MS_VIEW_NEED_GAMEPAD) {
-        lv_obj_remove_flag(s_page_need, LV_OBJ_FLAG_HIDDEN);
+    if (page == MS_VIEW_CONNECT) {
+        lv_obj_remove_flag(s_page_connect, LV_OBJ_FLAG_HIDDEN);
+        update_connect(pad, connect_selected, now);
     } else if (page == MS_VIEW_DIFFICULTY) {
         lv_obj_remove_flag(s_page_diff, LV_OBJ_FLAG_HIDDEN);
         update_difficulty(difficulty_selected, best, has_game);

@@ -44,11 +44,14 @@ static unsigned s_menu_selected;
 static ms_game_t s_ms;
 static ms_view_page_t s_ms_page = MS_VIEW_DIFFICULTY;
 static unsigned s_ms_selected;
+static unsigned s_ms_connect_selected;
 static uint32_t s_best[MS_LEVEL_COUNT];
 static bool s_ms_has_game;
 static bool s_ms_new_record;
 static bool s_ms_result_saved;
 static bool s_ms_disconnected;
+
+static void enter_ms_connect(void);
 
 static void note_drop(void)
 {
@@ -98,13 +101,14 @@ static void refresh(uint32_t now)
         gamepad_view_update(&s_ui, s_battery, now);
     } else {
         bool ready = gamepad_ui_ready(&s_ui);
-        if (s_ms_page == MS_VIEW_NEED_GAMEPAD && ready) {
+        if (s_ms_page == MS_VIEW_CONNECT && ready) {
             s_ms_page = MS_VIEW_DIFFICULTY;
             s_ms_selected = 0;
         } else if (s_ms_page == MS_VIEW_DIFFICULTY && !ready) {
-            s_ms_page = MS_VIEW_NEED_GAMEPAD;
+            enter_ms_connect();
         }
-        ms_view_render(s_ms_page, &s_ms, s_ms_selected, s_best, s_ms_has_game,
+        ms_view_render(s_ms_page, &s_ms, s_ms_selected, &s_ui,
+                       s_ms_connect_selected, s_best, s_ms_has_game,
                        s_ms_new_record, s_battery, now, ready);
     }
     bsp_lvgl_unlock();
@@ -146,6 +150,16 @@ static void back_to_difficulty(uint32_t now)
     s_ms_selected = 0;
 }
 
+static void enter_ms_connect(void)
+{
+    s_ms_page = MS_VIEW_CONNECT;
+    s_ms_connect_selected = 0;
+    s_ui.show_all = false;
+    s_ui.selected = 0;
+    if (!gamepad_hid_command(GP_CMD_REFRESH, NULL))
+        ESP_LOGW(TAG, "scan refresh queue busy");
+}
+
 static void menu_key(int key, bool long_press)
 {
     if (long_press) return;
@@ -155,9 +169,12 @@ static void menu_key(int key, bool long_press)
         if (s_menu_selected == 0) {
             enter_mode(APP_MODE_GAMEPAD);
         } else {
-            s_ms_page = gamepad_ui_ready(&s_ui) ? MS_VIEW_DIFFICULTY
-                                               : MS_VIEW_NEED_GAMEPAD;
-            s_ms_selected = 0;
+            if (gamepad_ui_ready(&s_ui)) {
+                s_ms_page = MS_VIEW_DIFFICULTY;
+                s_ms_selected = 0;
+            } else {
+                enter_ms_connect();
+            }
             enter_mode(APP_MODE_MINESWEEPER);
         }
     }
@@ -183,18 +200,52 @@ static unsigned difficulty_rows(void)
 static void ms_key(int key, bool long_press, uint32_t now)
 {
     if (long_press && key == 2) {
+        if (s_ms_page == MS_VIEW_CONNECT &&
+            (s_ui.link == GP_CONNECTING || s_ui.link == GP_PAIRING ||
+             s_ui.link == GP_DISCOVERING)) {
+            (void)gamepad_hid_command(GP_CMD_DISCONNECT, NULL);
+        }
         if (s_ms_page == MS_VIEW_GAME && s_ms.status == MS_PLAYING && !s_ms.paused)
             ms_toggle_pause(&s_ms, now);
         enter_mode(APP_MODE_MENU);
         return;
     }
 
-    if (s_ms_page == MS_VIEW_NEED_GAMEPAD) {
-        if (key == 2 && !long_press) enter_mode(APP_MODE_GAMEPAD);
+    if (s_ms_page == MS_VIEW_CONNECT) {
+        if (long_press) return;
+        if (s_ui.link == GP_CONNECTING || s_ui.link == GP_PAIRING ||
+            s_ui.link == GP_DISCOVERING) return;
+        unsigned indices[GAMEPAD_MAX_PEERS];
+        unsigned n = gamepad_ui_visible(&s_ui, indices);
+        unsigned rows = n + 2;
+        if (s_ms_connect_selected >= rows) s_ms_connect_selected = rows - 1;
+        if (key == 0) {
+            s_ms_connect_selected = (s_ms_connect_selected + rows - 1) % rows;
+        } else if (key == 1) {
+            s_ms_connect_selected = (s_ms_connect_selected + 1) % rows;
+        } else if (key == 2) {
+            if (s_ms_connect_selected < n) {
+                const gamepad_peer_t *peer =
+                    &s_ui.peers[indices[s_ms_connect_selected]];
+                if (!gamepad_hid_command(GP_CMD_CONNECT, peer))
+                    ESP_LOGW(TAG, "connect queue busy");
+            } else if (s_ms_connect_selected == n) {
+                if (!gamepad_hid_command(GP_CMD_REFRESH, NULL))
+                    ESP_LOGW(TAG, "refresh queue busy");
+                s_ms_connect_selected = 0;
+            } else {
+                s_ui.show_all = !s_ui.show_all;
+                s_ms_connect_selected = 0;
+            }
+        }
         return;
     }
 
     if (s_ms_page == MS_VIEW_DIFFICULTY) {
+        if (!gamepad_ui_ready(&s_ui)) {
+            enter_ms_connect();
+            return;
+        }
         unsigned rows = difficulty_rows();
         if (s_ms_selected >= rows) s_ms_selected = rows - 1;
         if (!long_press && (key == 0 || key == 1)) {
@@ -213,7 +264,7 @@ static void ms_key(int key, bool long_press, uint32_t now)
 
     if (key == 2 && !long_press) {
         if (!gamepad_ui_ready(&s_ui)) {
-            enter_mode(APP_MODE_GAMEPAD);
+            enter_ms_connect();
             return;
         }
         ms_toggle_pause(&s_ms, now);
