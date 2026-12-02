@@ -1,16 +1,5 @@
 idf_component_register(
     SRCS "main.c"
-         "demo_navigation.c"
-         "ui_pixel.c"
-         "ui_pixel_math.c"
-         "demo_display.c"
-         "demo_button.c"
-         "demo_audio.c"
-         "demo_battery.c"
-         "demo_radio.c"
-         "demo_wifi.c"
-         "demo_ble.c"
-         "demo_low_power.c"
          "gamepad_hid.c"
          "iine_link.c"
          "iine_protocol.c"
@@ -18,7 +7,7 @@ idf_component_register(
          "gamepad_ui.c"
          "gamepad_view.c"
     INCLUDE_DIRS "."
-    REQUIRES bsp bt esp_event esp_hw_support esp_netif esp_timer esp_wifi nvs_flash
+    REQUIRES bsp bt esp_hw_support esp_timer nvs_flash
 )
 
 target_sources(${COMPONENT_LIB} PRIVATE
