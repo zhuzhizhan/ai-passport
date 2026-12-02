@@ -29,7 +29,7 @@ void app_menu_view_init(void)
     s_status = app_ui_text(s_screen, TXT_MENU_DISCONNECTED, &gamepad_cjk_16,
                            APP_MUTED, 20, 252, 200);
     lv_obj_set_style_text_align(s_status, LV_TEXT_ALIGN_CENTER, 0);
-    app_ui_footer(s_screen, TXT_MENU_FOOTER, NULL);
+    app_ui_footer(s_screen, TXT_MENU_FOOTER, TXT_MENU_STANDBY);
 }
 
 void app_menu_view_activate(void)

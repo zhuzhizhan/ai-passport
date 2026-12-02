@@ -85,6 +85,7 @@
 #define TXT_MENU_CONNECTED "手柄已连接"
 #define TXT_MENU_DISCONNECTED "手柄未连接"
 #define TXT_MENU_FOOTER "上下选择 · 确定进入"
+#define TXT_MENU_STANDBY "长按确定进入待机"
 #define TXT_MS_TITLE "扫雷"
 #define TXT_MS_DIFFICULTY_TITLE "选择难度"
 #define TXT_MS_EASY "简单"

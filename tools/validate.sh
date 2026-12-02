@@ -144,6 +144,10 @@ run_static_checks() {
         tests/test_jump_game.c main/jump_game.c main/jump_levels.c \
         -o "${test_dir}/test_jump_game"
     "${test_dir}/test_jump_game"
+    "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+        tests/test_power_manager.c main/power_manager.c \
+        -o "${test_dir}/test_power_manager"
+    "${test_dir}/test_power_manager"
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_battery_profile.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_deep_sleep_contract.py
     PYTHONDONTWRITEBYTECODE=1 python3 tests/test_gamepad_main_contract.py

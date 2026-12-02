@@ -13,8 +13,13 @@
 #include "minesweeper.h"
 #include "minesweeper_store.h"
 #include "minesweeper_view.h"
+#include "power_manager.h"
+#include "bsp_pins.h"
 #include "esp_log.h"
 #include "esp_random.h"
+#include "esp_pm.h"
+#include "esp_sleep.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -67,6 +72,16 @@ static bool s_jump_disconnected;
 static void enter_ms_connect(void);
 static void enter_jump_connect(void);
 
+static power_manager_t s_power;
+static bool s_screen_off;
+static bool s_standby;
+static bool s_wake_swallow;
+
+static void power_enter_screen_off(uint32_t now);
+static void power_enter_standby(bool reset_timer, uint32_t now);
+static void power_enter_deep_sleep(uint32_t now);
+static void power_wake(uint32_t now, bool swallow_key);
+
 static void note_drop(void)
 {
     portENTER_CRITICAL(&s_drop_lock);
@@ -75,6 +90,78 @@ static void note_drop(void)
 }
 
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+
+static void pause_active_game(uint32_t now)
+{
+    if (s_mode == APP_MODE_MINESWEEPER && s_ms_page == MS_VIEW_GAME &&
+        s_ms.status == MS_PLAYING && !s_ms.paused)
+        ms_toggle_pause(&s_ms, now);
+    if (s_mode == APP_MODE_JUMP && s_jump_page == JUMP_VIEW_GAME &&
+        !s_jump.paused && !s_jump.completed && !s_jump.game_over)
+        jg_toggle_pause(&s_jump, now);
+}
+
+static void power_enter_screen_off(uint32_t now)
+{
+    if (s_screen_off) return;
+    pause_active_game(now);
+    s_screen_off = true;
+    bsp_display_backlight(0);
+}
+
+static void power_enter_standby(bool reset_timer, uint32_t now)
+{
+    pause_active_game(now);
+    s_screen_off = true;
+    s_standby = true;
+    bsp_display_backlight(0);
+    if (reset_timer) power_manager_force_standby(&s_power, now);
+}
+
+static void power_wake(uint32_t now, bool swallow_key)
+{
+    if (!s_screen_off && !s_standby) return;
+    s_screen_off = false;
+    s_standby = false;
+    s_wake_swallow = swallow_key;
+    bsp_display_backlight(100);
+    power_manager_activity(&s_power, now);
+}
+
+static void power_enter_deep_sleep(uint32_t now)
+{
+    (void)now;
+    int mv = bsp_button_read_mv();
+    if (mv >= 0 && mv < BSP_BTN_MV_RELEASED_MIN) return;
+
+    ESP_LOGI(TAG, "进入深度睡眠待机");
+    bsp_display_backlight(0);
+
+    int level = 1;
+    if (bsp_button_prepare_deep_sleep(&level) != ESP_OK || level != 1)
+        esp_restart();
+    if (esp_deep_sleep_enable_gpio_wakeup(1ULL << BSP_BTN_GPIO,
+                                          ESP_GPIO_WAKEUP_GPIO_LOW) != ESP_OK)
+        esp_restart();
+    (void)bsp_battery_sleep();
+    (void)bsp_i2c_prepare_deep_sleep();
+    if (!bsp_lvgl_lock(1000)) esp_restart();
+    (void)bsp_display_prepare_deep_sleep();
+    esp_deep_sleep_start();
+    esp_restart();
+}
+
+static void power_tick(uint32_t now)
+{
+    power_action_t action = power_manager_update(&s_power, now);
+    if (action == POWER_ACTION_SCREEN_OFF) {
+        power_enter_screen_off(now);
+    } else if (action == POWER_ACTION_STANDBY) {
+        power_enter_standby(false, now);
+    } else if (action == POWER_ACTION_DEEP_SLEEP) {
+        power_enter_deep_sleep(now);
+    }
+}
 
 static void enter_mode(app_mode_t mode)
 {
@@ -105,6 +192,7 @@ static void on_key(bsp_btn_t btn, bsp_btn_ev_t ev, void *user)
 
 static void refresh(uint32_t now)
 {
+    if (s_screen_off) return;
     if (now - s_battery_ms >= 1000) {
         s_battery = bsp_battery_soc();
         s_battery_ms = now;
@@ -186,9 +274,12 @@ static void enter_ms_connect(void)
         ESP_LOGW(TAG, "scan refresh queue busy");
 }
 
-static void menu_key(int key, bool long_press)
+static void menu_key(int key, bool long_press, uint32_t now)
 {
-    if (long_press) return;
+    if (long_press) {
+        if (key == 2) power_enter_standby(true, now);
+        return;
+    }
     if (key == 0) {
         s_menu_selected = (s_menu_selected + 2) % 3;
     } else if (key == 1) {
@@ -309,6 +400,7 @@ static void ms_key(int key, bool long_press, uint32_t now)
 
 static void ms_tick(uint32_t now)
 {
+    if (s_screen_off || s_standby) return;
     if (s_mode != APP_MODE_MINESWEEPER || s_ms_page != MS_VIEW_GAME) return;
 
     bool ready = gamepad_ui_ready(&s_ui);
@@ -471,6 +563,7 @@ static void jump_key(int key, bool long_press, uint32_t now)
 
 static void jump_tick(uint32_t now)
 {
+    if (s_screen_off || s_standby) return;
     if (s_mode != APP_MODE_JUMP || s_jump_page != JUMP_VIEW_GAME) return;
 
     bool ready = gamepad_ui_ready(&s_ui);
@@ -527,25 +620,51 @@ static void app_task(void *arg)
     (void)arg;
     for (;;) {
         app_msg_t msg;
-        uint32_t tick_ms = (s_mode == APP_MODE_JUMP && s_jump_page == JUMP_VIEW_GAME)
-                         ? 32u : (uint32_t)APP_TICK_MS;
+        uint32_t tick_ms;
+        if (s_standby) tick_ms = 500;
+        else if (s_screen_off) tick_ms = 200;
+        else if (s_mode == APP_MODE_JUMP && s_jump_page == JUMP_VIEW_GAME) tick_ms = 32;
+        else tick_ms = APP_TICK_MS;
         bool got = xQueueReceive(s_queue, &msg, pdMS_TO_TICKS(tick_ms)) == pdTRUE;
         uint32_t now = now_ms();
         if (got && msg.type == APP_MSG_BLE) {
-            if (msg.u.ble.type != GAMEPAD_STATUS) gamepad_ui_event(&s_ui, &msg.u.ble, now);
+            if (msg.u.ble.type == GAMEPAD_INPUT) {
+                if (s_standby) {
+                    /* Controller input does not wake standby. */
+                } else if (s_screen_off) {
+                    power_wake(now, false);
+                } else {
+                    gamepad_ui_event(&s_ui, &msg.u.ble, now);
+                    power_manager_activity(&s_power, now);
+                }
+            } else if (msg.u.ble.type != GAMEPAD_STATUS) {
+                gamepad_ui_event(&s_ui, &msg.u.ble, now);
+            }
         } else if (got && msg.type == APP_MSG_KEY) {
-            bool long_press = false;
-            int key = key_index(msg.u.key.btn, msg.u.key.ev, &long_press);
-            if (key >= 0) {
-                if (s_mode == APP_MODE_MENU) menu_key(key, long_press);
-                else if (s_mode == APP_MODE_GAMEPAD) gamepad_key(key, long_press);
-                else if (s_mode == APP_MODE_MINESWEEPER) ms_key(key, long_press, now);
-                else jump_key(key, long_press, now);
+            bsp_btn_ev_t ev = msg.u.key.ev;
+            if (s_standby || s_screen_off) {
+                if (ev == BSP_BTN_PRESS) power_wake(now, true);
+                if (ev == BSP_BTN_RELEASE) s_wake_swallow = false;
+            } else if (s_wake_swallow) {
+                if (ev == BSP_BTN_RELEASE) s_wake_swallow = false;
+            } else {
+                bool long_press = false;
+                int key = key_index(msg.u.key.btn, ev, &long_press);
+                if (key >= 0) {
+                    power_manager_activity(&s_power, now);
+                    if (s_mode == APP_MODE_MENU) menu_key(key, long_press, now);
+                    else if (s_mode == APP_MODE_GAMEPAD) gamepad_key(key, long_press);
+                    else if (s_mode == APP_MODE_MINESWEEPER) ms_key(key, long_press, now);
+                    else jump_key(key, long_press, now);
+                }
             }
         }
-        ms_tick(now);
-        jump_tick(now);
-        refresh(now);
+        power_tick(now);
+        if (!s_screen_off) {
+            ms_tick(now);
+            jump_tick(now);
+            refresh(now);
+        }
 
         unsigned drops;
         portENTER_CRITICAL(&s_drop_lock);
@@ -567,6 +686,16 @@ void app_main(void)
         return;
     }
     bsp_display_backlight(100);
+
+    esp_pm_config_t pm_config = {
+        .max_freq_mhz = 160,
+        .min_freq_mhz = 40,
+        .light_sleep_enable = true,
+    };
+    esp_err_t pm_err = esp_pm_configure(&pm_config);
+    if (pm_err != ESP_OK)
+        ESP_LOGW(TAG, "esp_pm_configure failed: %s", esp_err_to_name(pm_err));
+    power_manager_init(&s_power, now_ms());
 
     s_queue = xQueueCreate(APP_QUEUE_DEPTH, sizeof(app_msg_t));
     if (!s_queue) {
