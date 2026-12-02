@@ -25,7 +25,7 @@ lv_obj_t *app_ui_text(lv_obj_t *parent, const char *value, const lv_font_t *font
 lv_obj_t *app_ui_text_wrap(lv_obj_t *parent, const char *value, const lv_font_t *font,
                            uint32_t color, int x, int y, int width);
 void app_ui_set_text_color(lv_obj_t *label, uint32_t color);
-void app_ui_header(lv_obj_t *page, const char *title, const char *badge,
-                   uint32_t color, lv_obj_t **badge_box, lv_obj_t **badge_label);
+lv_obj_t *app_ui_header(lv_obj_t *page, const char *title, const char *badge,
+                        uint32_t color, lv_obj_t **badge_box, lv_obj_t **badge_label);
 void app_ui_footer(lv_obj_t *page, const char *line1, const char *line2);
 lv_obj_t *app_ui_battery(lv_obj_t *screen);

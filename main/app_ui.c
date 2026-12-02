@@ -52,16 +52,17 @@ void app_ui_set_text_color(lv_obj_t *label, uint32_t color)
     lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
 }
 
-void app_ui_header(lv_obj_t *page, const char *title, const char *badge,
-                   uint32_t color, lv_obj_t **badge_box, lv_obj_t **badge_label)
+lv_obj_t *app_ui_header(lv_obj_t *page, const char *title, const char *badge,
+                        uint32_t color, lv_obj_t **badge_box, lv_obj_t **badge_label)
 {
-    app_ui_text(page, title, &gamepad_cjk_20, APP_INK, 16, 10, 120);
+    lv_obj_t *title_label = app_ui_text(page, title, &gamepad_cjk_20, APP_INK, 16, 10, 120);
     lv_obj_t *box = app_ui_box(page, 150, 10, 52, 24, color, 7);
     lv_obj_t *label = app_ui_text(box, badge, &gamepad_cjk_16, APP_WHITE,
                                   0, 0, 52);
     lv_obj_center(label);
     if (badge_box) *badge_box = box;
     if (badge_label) *badge_label = label;
+    return title_label;
 }
 
 void app_ui_footer(lv_obj_t *page, const char *line1, const char *line2)
