@@ -10,6 +10,7 @@ idf_component_register(
          "minesweeper_store.c"
          "app_ui.c"
          "app_menu_view.c"
+         "minesweeper_view.c"
     INCLUDE_DIRS "."
     REQUIRES bsp bt esp_hw_support esp_timer nvs_flash
 )
