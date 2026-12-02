@@ -22,8 +22,9 @@ typedef struct {
     uint32_t changed_ms[15];
     uint32_t button_pressed_ms[12], dpad_pressed_ms[4];
 } gamepad_ui_t;
-typedef struct { bool send; gamepad_command_t command; gamepad_peer_t peer; } ui_action_t;
+typedef struct { bool send; bool menu; gamepad_command_t command; gamepad_peer_t peer; } ui_action_t;
 void gamepad_ui_init(gamepad_ui_t *ui);
+bool gamepad_ui_ready(const gamepad_ui_t *ui);
 void gamepad_ui_event(gamepad_ui_t *ui, const gamepad_event_t *event, uint32_t now);
 /* key: 0 up, 1 down, 2 confirm; long press applies only to confirm. */
 ui_action_t gamepad_ui_key(gamepad_ui_t *ui, int key, bool long_press);

@@ -22,6 +22,7 @@
 #define TXT_LIST_REFRESH "刷新设备列表"
 #define TXT_LIST_SHOW_ALL "查看所有蓝牙设备"
 #define TXT_LIST_ONLY_GAMEPAD "只看手柄设备"
+#define TXT_LIST_MENU "返回主菜单"
 #define TXT_LIST_SAVED "已配对"
 #define TXT_LIST_SELECTABLE "可选择"
 #define TXT_LIST_SAVED_DETAIL "已保存 / 唤醒后重连"

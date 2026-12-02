@@ -265,6 +265,11 @@ static void build_error_page(lv_obj_t *page)
     lv_obj_set_style_text_align(s_error_label, LV_TEXT_ALIGN_CENTER, 0);
 }
 
+void gamepad_view_activate(void)
+{
+    if (s_root) lv_screen_load(s_root);
+}
+
 void gamepad_view_init(void)
 {
     s_root = lv_obj_create(NULL);
@@ -315,7 +320,7 @@ static void update_devices(const gamepad_ui_t *ui, uint32_t now)
                       : ui->error[0] ? TXT_ERR_CONNECT
                       : n ? TXT_LIST_HINT2 : TXT_LIST_EMPTY2);
 
-    unsigned rows = n + 2;
+    unsigned rows = n + 3;
     unsigned selected = ui->selected < rows ? ui->selected : 0;
     unsigned first = selected >= 4 ? selected - 3 : 0;
 
@@ -353,9 +358,12 @@ static void update_devices(const gamepad_ui_t *ui, uint32_t now)
         } else if (index == n) {
             lv_label_set_text(s_row_name[row], TXT_LIST_REFRESH);
             lv_label_set_text(s_row_detail[row], "");
-        } else {
+        } else if (index == n + 1) {
             lv_label_set_text(s_row_name[row],
                               ui->show_all ? TXT_LIST_ONLY_GAMEPAD : TXT_LIST_SHOW_ALL);
+            lv_label_set_text(s_row_detail[row], "");
+        } else {
+            lv_label_set_text(s_row_name[row], TXT_LIST_MENU);
             lv_label_set_text(s_row_detail[row], "");
         }
         set_text_color(s_row_name[row], focus ? C_WHITE : C_INK);

@@ -31,6 +31,14 @@ void gamepad_ui_init(gamepad_ui_t *ui)
     clear_input(ui);
 }
 
+bool gamepad_ui_ready(const gamepad_ui_t *ui)
+{
+    return ui->link == GP_READY ||
+           (ui->vendor && (ui->protocol_stage == IINE_WAITING ||
+                           ui->protocol_stage == IINE_RECEIVING ||
+                           ui->protocol_stage == IINE_NO_INPUT));
+}
+
 unsigned gamepad_ui_visible(const gamepad_ui_t *ui, unsigned *indices)
 {
     unsigned n = 0;
@@ -118,7 +126,7 @@ ui_action_t gamepad_ui_key(gamepad_ui_t *ui, int key, bool long_press)
 {
     ui_action_t action = {0};
     unsigned indices[GAMEPAD_MAX_PEERS], n = gamepad_ui_visible(ui, indices);
-    unsigned rows = n + 2; /* Refresh and visibility toggle. */
+    unsigned rows = n + 3; /* Refresh, visibility toggle, main menu. */
     if (ui->selected >= rows) ui->selected = 0;
     if (ui->page == UI_FORGET) {
         if (key == 2) {
@@ -141,7 +149,8 @@ ui_action_t gamepad_ui_key(gamepad_ui_t *ui, int key, bool long_press)
                     ui->link = GP_CONNECTING;
                     ui->page = UI_CONNECTING;
                 } else if (ui->selected == n) { action.send = true; action.command = GP_CMD_REFRESH; }
-                else { ui->show_all = !ui->show_all; ui->selected = 0; }
+                else if (ui->selected == n + 1) { ui->show_all = !ui->show_all; ui->selected = 0; }
+                else { action.menu = true; }
             }
         }
     } else if (ui->page == UI_LIVE && key == 2 && !long_press) {

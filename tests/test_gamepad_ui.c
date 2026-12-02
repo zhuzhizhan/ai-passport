@@ -43,7 +43,7 @@ static void test_selection(void)
     gamepad_ui_key(&ui,2,false);
     assert(ui.show_all && gamepad_ui_visible(&ui,indices)==3);
     gamepad_ui_key(&ui,0,false);
-    assert(ui.selected==4);
+    assert(ui.selected==5);
     e.type=GAMEPAD_SCAN_CLEAR;
     gamepad_ui_event(&ui,&e,200);
     assert(ui.count==0 && ui.selected==0);
@@ -93,6 +93,29 @@ static void test_generic_raw_toggle(void)
     gamepad_ui_key(&ui,2,false);
     assert(!ui.raw_view);
 }
+static void test_menu_action(void)
+{
+    gamepad_ui_t ui;
+    gamepad_ui_init(&ui);
+    gamepad_ui_key(&ui,1,false);
+    gamepad_ui_key(&ui,1,false);
+    ui_action_t action=gamepad_ui_key(&ui,2,false);
+    assert(action.menu && !action.send);
+}
+static void test_ready(void)
+{
+    gamepad_ui_t ui;
+    gamepad_ui_init(&ui);
+    assert(!gamepad_ui_ready(&ui));
+    gamepad_event_t e={.type=GAMEPAD_LINK,.link=GP_READY};
+    gamepad_ui_event(&ui,&e,0);
+    assert(gamepad_ui_ready(&ui));
+    gamepad_ui_init(&ui);
+    e.type=GAMEPAD_PROTOCOL;
+    e.protocol_stage=IINE_WAITING;
+    gamepad_ui_event(&ui,&e,0);
+    assert(gamepad_ui_ready(&ui));
+}
 static void test_display_name(void)
 {
     char out[16];
@@ -126,6 +149,6 @@ static void test_private(void)
 }
 int main(void)
 {
-    test_selection(); test_input(); test_generic_raw_toggle(); test_display_name(); test_private();
+    test_selection(); test_input(); test_generic_raw_toggle(); test_menu_action(); test_ready(); test_display_name(); test_private();
     puts("UI tests passed: selection, forget/cancel, capacity, axes, hat, disconnect, ASCII names");
 }
