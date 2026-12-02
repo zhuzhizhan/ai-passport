@@ -7,6 +7,9 @@
 #include "gamepad_text.h"
 #include "gamepad_ui.h"
 #include "gamepad_view.h"
+#include "jump_game.h"
+#include "jump_store.h"
+#include "jump_view.h"
 #include "minesweeper.h"
 #include "minesweeper_store.h"
 #include "minesweeper_view.h"
@@ -21,7 +24,7 @@ static const char *TAG = "gamepad";
 #define APP_QUEUE_DEPTH 32
 #define APP_TICK_MS 50
 
-typedef enum { APP_MODE_MENU, APP_MODE_GAMEPAD, APP_MODE_MINESWEEPER } app_mode_t;
+typedef enum { APP_MODE_MENU, APP_MODE_GAMEPAD, APP_MODE_MINESWEEPER, APP_MODE_JUMP } app_mode_t;
 typedef enum { APP_MSG_BLE, APP_MSG_KEY } app_msg_type_t;
 
 typedef struct {
@@ -51,7 +54,18 @@ static bool s_ms_new_record;
 static bool s_ms_result_saved;
 static bool s_ms_disconnected;
 
+static jg_game_t s_jump;
+static jump_view_page_t s_jump_page = JUMP_VIEW_CONNECT;
+static unsigned s_jump_selected;
+static unsigned s_jump_connect_selected;
+static uint32_t s_jump_best[JG_LEVEL_COUNT];
+static bool s_jump_has_run;
+static bool s_jump_new_record;
+static bool s_jump_result_saved;
+static bool s_jump_disconnected;
+
 static void enter_ms_connect(void);
+static void enter_jump_connect(void);
 
 static void note_drop(void)
 {
@@ -68,7 +82,8 @@ static void enter_mode(app_mode_t mode)
     if (!bsp_lvgl_lock(100)) return;
     if (mode == APP_MODE_MENU) app_menu_view_activate();
     else if (mode == APP_MODE_GAMEPAD) gamepad_view_activate();
-    else ms_view_activate();
+    else if (mode == APP_MODE_MINESWEEPER) ms_view_activate();
+    else jump_view_activate();
     bsp_lvgl_unlock();
 }
 
@@ -99,7 +114,7 @@ static void refresh(uint32_t now)
         app_menu_view_update(s_menu_selected, s_battery, gamepad_ui_ready(&s_ui));
     } else if (s_mode == APP_MODE_GAMEPAD) {
         gamepad_view_update(&s_ui, s_battery, now);
-    } else {
+    } else if (s_mode == APP_MODE_MINESWEEPER) {
         bool ready = gamepad_ui_ready(&s_ui);
         if (s_ms_page == MS_VIEW_CONNECT && ready) {
             s_ms_page = MS_VIEW_DIFFICULTY;
@@ -110,6 +125,17 @@ static void refresh(uint32_t now)
         ms_view_render(s_ms_page, &s_ms, s_ms_selected, &s_ui,
                        s_ms_connect_selected, s_best, s_ms_has_game,
                        s_ms_new_record, s_battery, now, ready);
+    } else {
+        bool ready = gamepad_ui_ready(&s_ui);
+        if (s_jump_page == JUMP_VIEW_CONNECT && ready) {
+            s_jump_page = JUMP_VIEW_LEVELS;
+            s_jump_selected = 0;
+        } else if (s_jump_page == JUMP_VIEW_LEVELS && !ready) {
+            enter_jump_connect();
+        }
+        jump_view_render(s_jump_page, &s_jump, s_jump_selected, &s_ui,
+                         s_jump_connect_selected, s_jump_best, s_jump_has_run,
+                         s_jump_new_record, s_battery, now, ready);
     }
     bsp_lvgl_unlock();
 }
@@ -163,12 +189,14 @@ static void enter_ms_connect(void)
 static void menu_key(int key, bool long_press)
 {
     if (long_press) return;
-    if (key == 0 || key == 1) {
-        s_menu_selected = (s_menu_selected + 1) % 2;
+    if (key == 0) {
+        s_menu_selected = (s_menu_selected + 2) % 3;
+    } else if (key == 1) {
+        s_menu_selected = (s_menu_selected + 1) % 3;
     } else if (key == 2) {
         if (s_menu_selected == 0) {
             enter_mode(APP_MODE_GAMEPAD);
-        } else {
+        } else if (s_menu_selected == 1) {
             if (gamepad_ui_ready(&s_ui)) {
                 s_ms_page = MS_VIEW_DIFFICULTY;
                 s_ms_selected = 0;
@@ -176,6 +204,14 @@ static void menu_key(int key, bool long_press)
                 enter_ms_connect();
             }
             enter_mode(APP_MODE_MINESWEEPER);
+        } else {
+            if (gamepad_ui_ready(&s_ui)) {
+                s_jump_page = JUMP_VIEW_LEVELS;
+                s_jump_selected = 0;
+            } else {
+                enter_jump_connect();
+            }
+            enter_mode(APP_MODE_JUMP);
         }
     }
 }
@@ -321,12 +357,179 @@ static void ms_tick(uint32_t now)
     }
 }
 
+static void jump_start_game(uint8_t level, uint32_t now)
+{
+    jg_start(&s_jump, level, now);
+    s_jump_has_run = true;
+    s_jump_new_record = false;
+    s_jump_result_saved = false;
+    s_jump_disconnected = false;
+    s_jump_page = JUMP_VIEW_GAME;
+    s_jump_selected = 0;
+}
+
+static void jump_resume_game(uint32_t now)
+{
+    if (s_jump.paused) jg_toggle_pause(&s_jump, now);
+    s_jump_disconnected = false;
+    s_jump_page = JUMP_VIEW_GAME;
+    s_jump_selected = 0;
+}
+
+static void jump_back_to_levels(uint32_t now)
+{
+    if (!s_jump.paused && !s_jump.completed && !s_jump.game_over)
+        jg_toggle_pause(&s_jump, now);
+    s_jump_page = JUMP_VIEW_LEVELS;
+    s_jump_selected = 0;
+}
+
+static void enter_jump_connect(void)
+{
+    s_jump_page = JUMP_VIEW_CONNECT;
+    s_jump_connect_selected = 0;
+    s_ui.show_all = false;
+    s_ui.selected = 0;
+    if (!gamepad_hid_command(GP_CMD_REFRESH, NULL))
+        ESP_LOGW(TAG, "jump scan refresh queue busy");
+}
+
+static void jump_key(int key, bool long_press, uint32_t now)
+{
+    if (long_press && key == 2) {
+        if (s_jump_page == JUMP_VIEW_CONNECT &&
+            (s_ui.link == GP_CONNECTING || s_ui.link == GP_PAIRING ||
+             s_ui.link == GP_DISCOVERING)) {
+            (void)gamepad_hid_command(GP_CMD_DISCONNECT, NULL);
+        }
+        if (s_jump_page == JUMP_VIEW_GAME && !s_jump.paused &&
+            !s_jump.completed && !s_jump.game_over)
+            jg_toggle_pause(&s_jump, now);
+        enter_mode(APP_MODE_MENU);
+        return;
+    }
+
+    if (s_jump_page == JUMP_VIEW_CONNECT) {
+        if (long_press) return;
+        if (s_ui.link == GP_CONNECTING || s_ui.link == GP_PAIRING ||
+            s_ui.link == GP_DISCOVERING) return;
+        unsigned indices[GAMEPAD_MAX_PEERS];
+        unsigned n = gamepad_ui_visible(&s_ui, indices);
+        unsigned rows = n + 2;
+        if (s_jump_connect_selected >= rows) s_jump_connect_selected = rows - 1;
+        if (key == 0) {
+            s_jump_connect_selected = (s_jump_connect_selected + rows - 1) % rows;
+        } else if (key == 1) {
+            s_jump_connect_selected = (s_jump_connect_selected + 1) % rows;
+        } else if (key == 2) {
+            if (s_jump_connect_selected < n) {
+                const gamepad_peer_t *peer =
+                    &s_ui.peers[indices[s_jump_connect_selected]];
+                if (!gamepad_hid_command(GP_CMD_CONNECT, peer))
+                    ESP_LOGW(TAG, "jump connect queue busy");
+            } else if (s_jump_connect_selected == n) {
+                if (!gamepad_hid_command(GP_CMD_REFRESH, NULL))
+                    ESP_LOGW(TAG, "jump refresh queue busy");
+                s_jump_connect_selected = 0;
+            } else {
+                s_ui.show_all = !s_ui.show_all;
+                s_jump_connect_selected = 0;
+            }
+        }
+        return;
+    }
+
+    if (s_jump_page == JUMP_VIEW_LEVELS) {
+        if (!gamepad_ui_ready(&s_ui)) {
+            enter_jump_connect();
+            return;
+        }
+        unsigned rows = s_jump_has_run ? 4 : 3;
+        if (s_jump_selected >= rows) s_jump_selected = rows - 1;
+        if (!long_press && (key == 0 || key == 1)) {
+            if (key == 0) s_jump_selected = (s_jump_selected + rows - 1) % rows;
+            else s_jump_selected = (s_jump_selected + 1) % rows;
+        } else if (!long_press && key == 2) {
+            if (s_jump_has_run && s_jump_selected == 0) {
+                jump_resume_game(now);
+            } else {
+                unsigned level = s_jump_selected - (s_jump_has_run ? 1 : 0);
+                jump_start_game((uint8_t)level, now);
+            }
+        }
+        return;
+    }
+
+    if (key == 2 && !long_press) {
+        if (!gamepad_ui_ready(&s_ui)) {
+            enter_jump_connect();
+            return;
+        }
+        jg_toggle_pause(&s_jump, now);
+    }
+}
+
+static void jump_tick(uint32_t now)
+{
+    if (s_mode != APP_MODE_JUMP || s_jump_page != JUMP_VIEW_GAME) return;
+
+    bool ready = gamepad_ui_ready(&s_ui);
+    if (!ready) {
+        if (!s_jump_disconnected) {
+            if (!s_jump.paused && !s_jump.completed && !s_jump.game_over)
+                jg_toggle_pause(&s_jump, now);
+            s_jump_disconnected = true;
+        }
+        return;
+    }
+    s_jump_disconnected = false;
+
+    uint32_t buttons = s_ui.decoded ? s_ui.input.buttons : 0;
+    uint8_t dir = gamepad_ui_dpad(&s_ui);
+    int dx = gamepad_ui_axis(&s_ui, 0, 100);
+    if (dx < -30) dir |= 8;
+    else if (dx > 30) dir |= 4;
+
+    for (int step = 0; step < 2; ++step) {
+        jg_action_t action = jg_step(&s_jump, buttons, dir,
+                                     now + (uint32_t)step * 16u);
+        if (action == JG_ACTION_BACK) {
+            jump_back_to_levels(now);
+            return;
+        }
+        if (s_jump.completed || s_jump.game_over) break;
+    }
+
+    if (!s_jump.completed && !s_jump.game_over && s_jump.coins == 0 &&
+        s_jump.score == 0 && s_jump.lives == 3) {
+        s_jump_result_saved = false;
+        s_jump_new_record = false;
+    }
+
+    if (s_jump.completed && !s_jump_result_saved) {
+        uint32_t seconds = jg_elapsed_ms(&s_jump, now) / 1000;
+        if (s_jump_best[s_jump.level] == 0 || seconds < s_jump_best[s_jump.level]) {
+            s_jump_best[s_jump.level] = seconds;
+            s_jump_new_record = true;
+            esp_err_t err = jg_store_save(s_jump.level, seconds);
+            if (err != ESP_OK)
+                ESP_LOGW(TAG, "jump best save failed: %s", esp_err_to_name(err));
+        }
+        s_jump_result_saved = true;
+    } else if (s_jump.game_over) {
+        s_jump_new_record = false;
+        s_jump_result_saved = true;
+    }
+}
+
 static void app_task(void *arg)
 {
     (void)arg;
     for (;;) {
         app_msg_t msg;
-        bool got = xQueueReceive(s_queue, &msg, pdMS_TO_TICKS(APP_TICK_MS)) == pdTRUE;
+        uint32_t tick_ms = (s_mode == APP_MODE_JUMP && s_jump_page == JUMP_VIEW_GAME)
+                         ? 32u : (uint32_t)APP_TICK_MS;
+        bool got = xQueueReceive(s_queue, &msg, pdMS_TO_TICKS(tick_ms)) == pdTRUE;
         uint32_t now = now_ms();
         if (got && msg.type == APP_MSG_BLE) {
             if (msg.u.ble.type != GAMEPAD_STATUS) gamepad_ui_event(&s_ui, &msg.u.ble, now);
@@ -336,10 +539,12 @@ static void app_task(void *arg)
             if (key >= 0) {
                 if (s_mode == APP_MODE_MENU) menu_key(key, long_press);
                 else if (s_mode == APP_MODE_GAMEPAD) gamepad_key(key, long_press);
-                else ms_key(key, long_press, now);
+                else if (s_mode == APP_MODE_MINESWEEPER) ms_key(key, long_press, now);
+                else jump_key(key, long_press, now);
             }
         }
         ms_tick(now);
+        jump_tick(now);
         refresh(now);
 
         unsigned drops;
@@ -380,6 +585,7 @@ void app_main(void)
     (void)bsp_battery_init();
     gamepad_ui_init(&s_ui);
     ms_start(&s_ms, MS_EASY, 1, 0);
+    jg_start(&s_jump, 0, 0);
 
     if (!bsp_lvgl_lock(1000)) {
         ESP_LOGE(TAG, "LVGL lock failed");
@@ -388,6 +594,7 @@ void app_main(void)
     app_menu_view_init();
     gamepad_view_init();
     ms_view_init();
+    jump_view_init();
     bsp_lvgl_unlock();
 
     if (xTaskCreate(app_task, "gamepad_app", 6144, NULL, 5, NULL) != pdPASS) {
@@ -397,6 +604,7 @@ void app_main(void)
 
     esp_err_t err = gamepad_hid_start(on_gamepad_event);
     ms_store_load_all(s_best);
+    jg_store_load_all(s_jump_best);
     if (err != ESP_OK) {
         s_mode = APP_MODE_GAMEPAD;
         if (bsp_lvgl_lock(1000)) {

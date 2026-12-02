@@ -26,6 +26,16 @@ static void test_levels(void)
         assert(jg_levels[i].checkpoint_count >= 1);
         assert(jg_levels[i].enemy_count <= JG_MAX_ENEMIES);
         assert(jg_levels[i].mover_count <= JG_MAX_MOVERS);
+
+        jg_game_t g;
+        jg_start(&g, i, 0);
+        for (uint8_t c = 0; c < jg_levels[i].checkpoint_count; ++c) {
+            const jg_point_t *p = &jg_levels[i].checkpoints[c];
+            assert(g.tiles[(size_t)p->y * g.width + p->x] == JG_CHECKPOINT);
+            assert(g.tiles[(size_t)(p->y + 1) * g.width + p->x] == JG_SOLID);
+        }
+        const jg_point_t *goal = &jg_levels[i].goal[0];
+        assert(g.tiles[(size_t)goal->y * g.width + goal->x] == JG_GOAL);
     }
 }
 

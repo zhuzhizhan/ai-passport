@@ -31,7 +31,7 @@ static const jg_rect_t l2_rects[] = {
     { 5, 9, 4, 1, P }, { 12, 7, 4, 1, P }, { 26, 8, 5, 1, P },
     { 34, 6, 4, 1, P }, { 45, 9, 5, 1, P }, { 52, 7, 4, 1, P },
     { 63, 8, 5, 1, P }, { 70, 5, 4, 1, P },
-    { 21, 11, 1, 1, SPR }, { 34, 11, 2, 1, SPK },
+    { 18, 11, 1, 1, SPR }, { 34, 11, 2, 1, SPK },
 };
 static const jg_point_t l2_coins[] = {
     { 5, 8 }, { 6, 8 }, { 12, 6 }, { 13, 6 }, { 26, 7 }, { 27, 7 },
@@ -62,7 +62,7 @@ static const jg_point_t l3_coins[] = {
     { 71, 4 }, { 72, 4 }, { 3, 11 }, { 16, 11 }, { 31, 11 }, { 39, 11 },
     { 62, 11 },
 };
-static const jg_point_t l3_checkpoints[] = { { 45, 11 } };
+static const jg_point_t l3_checkpoints[] = { { 48, 11 } };
 static const jg_point_t l3_goal[] = { { 76, 11 } };
 static const jg_enemy_spawn_t l3_enemies[] = {
     { 12, 11, -1 }, { 23, 11, 1 }, { 37, 11, -1 },
