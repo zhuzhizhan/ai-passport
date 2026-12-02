@@ -35,6 +35,7 @@ static lv_obj_t *s_level_detail[4];
 
 static lv_obj_t *s_coins;
 static lv_obj_t *s_lives;
+static lv_obj_t *s_shield;
 static lv_obj_t *s_time;
 static lv_obj_t *s_level_label;
 static lv_obj_t *s_board;
@@ -74,6 +75,26 @@ static void draw_world_box(lv_layer_t *layer, const lv_area_t *coords, int cam,
                            int x, int y, int w, int h, uint32_t color, int radius)
 {
     draw_box(layer, coords, x - cam, y, w, h, color, radius);
+}
+
+static void draw_text(lv_layer_t *layer, const lv_area_t *coords,
+                      int x, int y, int w, int h, const char *text, uint32_t color)
+{
+    lv_draw_label_dsc_t dsc;
+    lv_draw_label_dsc_init(&dsc);
+    dsc.font = &lv_font_montserrat_14;
+    dsc.color = lv_color_hex(color);
+    dsc.text = text;
+    dsc.text_local = true;
+    lv_point_t size;
+    lv_text_get_size(&size, text, dsc.font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_area_t area = {
+        coords->x1 + x, coords->y1 + y,
+        coords->x1 + x + w - 1, coords->y1 + y + h - 1,
+    };
+    lv_area_t target = { 0, 0, size.x - 1, size.y - 1 };
+    lv_area_align(&area, &target, LV_ALIGN_CENTER, 0, 0);
+    lv_draw_label(layer, &dsc, &target);
 }
 
 static void draw_flag(lv_layer_t *layer, const lv_area_t *coords, int cam,
@@ -141,6 +162,26 @@ static void draw_tile(lv_layer_t *layer, const lv_area_t *coords,
         draw_world_box(layer, coords, 0, x + 1, y + 10, 6, 6, C_SPIKE, 0);
         draw_world_box(layer, coords, 0, x + 9, y + 10, 6, 6, C_SPIKE, 0);
         break;
+    case JG_BRICK:
+        draw_world_box(layer, coords, 0, x, y, JG_TILE, JG_TILE, 0xB5651D, 1);
+        draw_world_box(layer, coords, 0, x, y + 7, JG_TILE, 2, 0x8A4A16, 0);
+        draw_world_box(layer, coords, 0, x + 7, y, 2, 7, 0x8A4A16, 0);
+        draw_world_box(layer, coords, 0, x + 4, y + 9, 2, 7, 0x8A4A16, 0);
+        break;
+    case JG_ITEM_BLOCK:
+        draw_world_box(layer, coords, 0, x + 1, y + 1, 14, 14, C_COIN, 3);
+        draw_world_box(layer, coords, 0, x + 2, y + 2, 12, 2, 0xFFF1A8, 1);
+        draw_text(layer, coords, x, y, JG_TILE, JG_TILE, "?", 0x7A4F00);
+        break;
+    case JG_USED_BLOCK:
+        draw_world_box(layer, coords, 0, x + 1, y + 1, 14, 14, 0x7F8C8D, 3);
+        draw_world_box(layer, coords, 0, x + 2, y + 2, 12, 2, 0xAAB7B8, 1);
+        break;
+    case JG_PIPE:
+        draw_world_box(layer, coords, 0, x, y, JG_TILE, JG_TILE, 0x2ECC71, 1);
+        draw_world_box(layer, coords, 0, x, y, JG_TILE, 3, 0x27AE60, 0);
+        draw_world_box(layer, coords, 0, x + 2, y + 3, 3, JG_TILE - 3, 0x27AE60, 0);
+        break;
     default:
         break;
     }
@@ -178,6 +219,15 @@ static void board_draw(lv_event_t *event)
         int y = (int)(m->y >> 16);
         draw_world_box(layer, &coords, 0, x, y, JG_MOVER_W, JG_MOVER_H, 0x5D6D7E, 3);
         draw_world_box(layer, &coords, 0, x + 2, y + 2, JG_MOVER_W - 4, 3, 0x85929E, 1);
+    }
+    for (uint8_t i = 0; i < s_game.item_count; ++i) {
+        const jg_item_t *item = &s_game.items[i];
+        if (!item->active) continue;
+        int x = (int)(item->x >> 16) - s_cam_x;
+        int y = (int)(item->y >> 16);
+        draw_world_box(layer, &coords, 0, x, y, JG_ITEM_SIZE, JG_ITEM_SIZE,
+                       C_COIN, LV_RADIUS_CIRCLE);
+        draw_world_box(layer, &coords, 0, x + 2, y + 2, 3, 3, APP_WHITE, 0);
     }
     for (uint8_t i = 0; i < s_game.enemy_count; ++i)
         draw_enemy(layer, &coords, s_cam_x, &s_game.enemies[i]);
@@ -233,6 +283,7 @@ static void build_game_page(void)
 
     s_coins = app_ui_text(s_page_game, "", &gamepad_cjk_16, APP_INK, 8, 4, 80);
     s_lives = app_ui_text(s_page_game, "", &gamepad_cjk_16, APP_INK, 88, 4, 80);
+    s_shield = app_ui_text(s_page_game, "", &gamepad_cjk_16, C_COIN, 178, 4, 24);
     s_time = app_ui_text(s_page_game, "", &gamepad_cjk_16, APP_INK, 8, 22, 120);
     s_level_label = app_ui_text(s_page_game, "", &gamepad_cjk_16, APP_MUTED,
                                 132, 22, 72);
@@ -397,6 +448,7 @@ static void update_game(const jg_game_t *game, uint32_t now, bool new_record,
     lv_label_set_text(s_coins, buf);
     snprintf(buf, sizeof(buf), TXT_JUMP_LIVES, (unsigned)game->lives);
     lv_label_set_text(s_lives, buf);
+    lv_label_set_text(s_shield, game->shield ? TXT_JUMP_SHIELD : "");
     uint32_t seconds = jg_elapsed_ms(game, now) / 1000;
     if (seconds != s_last_seconds) {
         snprintf(buf, sizeof(buf), TXT_JUMP_TIME, (unsigned long)seconds);

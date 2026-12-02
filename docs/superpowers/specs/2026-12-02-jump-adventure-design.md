@@ -44,6 +44,7 @@ Jump Adventure follows the same patterns: pure host-tested game logic, one LVGL 
 | Springs | Bounce the player higher. |
 | Moving platforms | Horizontal or vertical ping-pong; carry a standing player. |
 | Goal | Touching the goal flag completes the level. |
+| Mario-style mechanics | Breakable bricks, item blocks that release a shield power-up, used blocks, and solid green pipes; no pipe warps. |
 | Results | Completion and game-over overlays with time, coins, score, and next actions. |
 | Best times | Per-level seconds stored in NVS and shown on level select and results. |
 | Disconnect | Auto-pause; OK opens the game connection page; progress is retained. |
@@ -82,6 +83,7 @@ The existing gamepad host, Minesweeper module/view, and BSP stay unchanged.
   - `P` player spawn
 - At level start, the map is copied into a mutable tile buffer; spawn markers become empty tiles. Enemy and moving-platform spawn tables are stored separately in flash.
 - Levels are authored as compact tile rectangles plus point lists (coins, checkpoints, goal, enemies, moving platforms) in `jump_levels.c`, then expanded into the runtime tile buffer at start.
+- Additional gameplay tiles: breakable brick, item block, used block, and solid pipe. Hitting a brick from below breaks it (+50 score); hitting an item block from below converts it to a used block and releases a shield power-up. The shield absorbs one enemy or spike hit.
 
 ## 6. Physics and runtime
 
@@ -164,7 +166,8 @@ The existing gamepad host, Minesweeper module/view, and BSP stay unchanged.
 ## 10. Out of scope
 
 - Nintendo characters, names, levels, music, or art.
-- Audio, music, networking, level editor, save slots, or power-up systems.
+- Audio, music, networking, level editor, save slots, or multiple power-up systems.
+- Enterable/warp pipes.
 - Changing the BSP, pins, or partitions.
 - Editing `docs/CHANGELOG*`.
 
@@ -178,6 +181,7 @@ Add `tests/test_jump_game.c` to `./tools/validate.sh --static`:
 - solid tile collision, ground detection, wall/ceiling stops;
 - pit/spike death, lives, checkpoint respawn;
 - coin collection and score;
+- brick break, item block release, shield pickup, and shield absorbing one hit;
 - enemy patrol, stomp, and side damage;
 - spring bounce and moving-platform carry;
 - goal completion and timer;

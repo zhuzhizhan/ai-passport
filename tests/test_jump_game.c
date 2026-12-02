@@ -158,6 +158,66 @@ static void test_pause_and_death(void)
     assert(g.lives == 2);
 }
 
+static size_t find_tile(const jg_game_t *g, uint8_t tile)
+{
+    for (size_t i = 0; i < (size_t)g->width * g->height; ++i)
+        if (g->tiles[i] == tile) return i;
+    return JG_MAX_TILES;
+}
+
+static void test_brick_and_item_block(void)
+{
+    jg_game_t g;
+    jg_start(&g, 0, 0);
+
+    size_t brick = find_tile(&g, JG_BRICK);
+    assert(brick < JG_MAX_TILES);
+    g.player.x = ((int32_t)(brick % g.width) * JG_TILE + 3) << 16;
+    g.player.y = ((int32_t)(brick / g.width + 1) * JG_TILE) << 16;
+    g.player.vy = -F(1.0);
+    g.player.on_ground = false;
+    uint16_t score = g.score;
+    tick(&g, 0, 0, 8000);
+    assert(g.tiles[brick] == JG_EMPTY);
+    assert(g.score > score);
+
+    jg_start(&g, 0, 0);
+    size_t block = find_tile(&g, JG_ITEM_BLOCK);
+    assert(block < JG_MAX_TILES);
+    g.player.x = ((int32_t)(block % g.width) * JG_TILE + 3) << 16;
+    g.player.y = ((int32_t)(block / g.width + 1) * JG_TILE) << 16;
+    g.player.vy = -F(1.0);
+    g.player.on_ground = false;
+    tick(&g, 0, 0, 9000);
+    assert(g.tiles[block] == JG_USED_BLOCK);
+    assert(g.item_count > 0 && g.items[0].active);
+
+    g.player.x = g.items[0].x;
+    g.player.y = g.items[0].y;
+    g.player.vy = 0;
+    g.player.on_ground = true;
+    tick(&g, 0, 0, 9016);
+    assert(g.shield);
+}
+
+static void test_shield_absorbs_enemy(void)
+{
+    jg_game_t g;
+    jg_start(&g, 0, 0);
+    settle(&g);
+    const jg_enemy_t *e = &g.enemies[0];
+    g.shield = true;
+    g.player.x = e->x;
+    g.player.y = e->y;
+    g.player.vy = 0;
+    g.player.on_ground = true;
+    uint8_t lives = g.lives;
+    tick(&g, 0, 0, 9500);
+    assert(g.lives == lives);
+    assert(!g.shield);
+    assert(!g.enemies[0].alive);
+}
+
 static void test_movers_exist_and_move(void)
 {
     jg_game_t g;
@@ -179,6 +239,8 @@ int main(void)
     test_checkpoint_and_goal();
     test_pause_and_death();
     test_movers_exist_and_move();
+    test_brick_and_item_block();
+    test_shield_absorbs_enemy();
     puts("Jump Adventure tests passed");
     return 0;
 }

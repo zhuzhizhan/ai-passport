@@ -4,12 +4,17 @@
 #define P JG_PLATFORM
 #define SPR JG_SPRING
 #define SPK JG_SPIKE
+#define B JG_BRICK
+#define I JG_ITEM_BLOCK
+#define PP JG_PIPE
 
 static const jg_rect_t l1_rects[] = {
     { 0, 12, 29, 3, S }, { 31, 12, 25, 3, S }, { 58, 12, 22, 3, S },
     { 6, 9, 4, 1, P }, { 13, 7, 4, 1, P }, { 22, 9, 3, 1, P },
     { 34, 8, 4, 1, P }, { 41, 6, 4, 1, P }, { 48, 9, 4, 1, P },
     { 64, 8, 4, 1, P }, { 70, 6, 4, 1, P },
+    { 10, 9, 2, 1, B }, { 12, 9, 1, 1, I }, { 13, 9, 2, 1, B },
+    { 21, 10, 2, 2, PP },
     { 25, 11, 1, 1, SPR }, { 52, 11, 2, 1, SPK },
 };
 static const jg_point_t l1_coins[] = {
@@ -31,6 +36,8 @@ static const jg_rect_t l2_rects[] = {
     { 5, 9, 4, 1, P }, { 12, 7, 4, 1, P }, { 26, 8, 5, 1, P },
     { 34, 6, 4, 1, P }, { 45, 9, 5, 1, P }, { 52, 7, 4, 1, P },
     { 63, 8, 5, 1, P }, { 70, 5, 4, 1, P },
+    { 9, 9, 3, 1, B }, { 12, 9, 1, 1, I }, { 43, 9, 1, 1, I },
+    { 15, 10, 2, 2, PP },
     { 18, 11, 1, 1, SPR }, { 34, 11, 2, 1, SPK },
 };
 static const jg_point_t l2_coins[] = {
@@ -53,6 +60,8 @@ static const jg_rect_t l3_rects[] = {
     { 27, 6, 4, 1, P }, { 36, 9, 4, 1, P }, { 43, 7, 4, 1, P },
     { 50, 9, 4, 1, P }, { 56, 6, 4, 1, P }, { 64, 8, 4, 1, P },
     { 71, 5, 4, 1, P },
+    { 7, 9, 2, 1, B }, { 9, 9, 1, 1, I }, { 10, 9, 2, 1, B },
+    { 46, 9, 1, 1, I }, { 47, 9, 2, 1, B }, { 60, 10, 2, 2, PP },
     { 21, 11, 1, 1, SPR }, { 47, 11, 1, 1, SPR }, { 53, 11, 2, 1, SPK },
 };
 static const jg_point_t l3_coins[] = {

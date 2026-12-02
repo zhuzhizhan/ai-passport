@@ -10,6 +10,8 @@
 #define JG_LEVEL_COUNT 3
 #define JG_MAX_ENEMIES 12
 #define JG_MAX_MOVERS 4
+#define JG_MAX_ITEMS 4
+#define JG_ITEM_SIZE 10
 #define JG_PLAYER_W 10
 #define JG_PLAYER_H 14
 #define JG_ENEMY_W 8
@@ -26,6 +28,10 @@ typedef enum {
     JG_CHECKPOINT,
     JG_GOAL,
     JG_SPIKE,
+    JG_BRICK,
+    JG_ITEM_BLOCK,
+    JG_USED_BLOCK,
+    JG_PIPE,
 } jg_tile_t;
 
 typedef enum { JG_ACTION_NONE = 0, JG_ACTION_BACK = 1 } jg_action_t;
@@ -67,6 +73,11 @@ typedef struct {
 } jg_mover_t;
 
 typedef struct {
+    int32_t x, y, vx, vy;
+    bool active;
+} jg_item_t;
+
+typedef struct {
     uint8_t level;
     uint8_t width, height;
     uint8_t tiles[JG_MAX_TILES];
@@ -75,6 +86,9 @@ typedef struct {
     uint8_t enemy_count;
     jg_mover_t movers[JG_MAX_MOVERS];
     uint8_t mover_count;
+    jg_item_t items[JG_MAX_ITEMS];
+    uint8_t item_count;
+    bool shield;
     uint8_t lives;
     uint16_t coins, score;
     int32_t checkpoint_x, checkpoint_y;

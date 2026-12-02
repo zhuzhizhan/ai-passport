@@ -401,3 +401,15 @@ Unverified: remaining board, instrument, or user checks
 - Spec coverage: original content, three levels, connection page, physics, coins, enemies, springs, movers, checkpoints, lives, goal, best times, pause, disconnect, HUD, tests, gates, device matrix.
 - Placeholder scan: each task names exact files, interfaces, commands, expected results, and commit messages. The core header, runtime rules, and view layout are concrete.
 - Type consistency: `jg_game_t`, `jg_level_t`, `jump_view_page_t`, `gamepad_ui_t`, and `gamepad_ui_ready` are used consistently across tasks.
+
+
+---
+
+## Enhancement: Mario-style blocks and shield
+
+- Add tile types for breakable brick, item block, used block, and solid pipe.
+- Hitting a brick from below breaks it and awards 50 points.
+- Hitting an item block from below converts it to a used block and releases a shield power-up.
+- The shield absorbs one enemy side hit or spike hit and is shown in the HUD.
+- Add the new tiles to all three levels and draw the power-up entity.
+- Extend `tests/test_jump_game.c` with brick break, item release, shield pickup, and shield absorption cases.

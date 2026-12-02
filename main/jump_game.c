@@ -26,7 +26,9 @@ static uint8_t tile_at(const jg_game_t *g, int tx, int ty)
 
 static bool is_solid(uint8_t tile)
 {
-    return tile == JG_SOLID || tile == JG_PLATFORM || tile == JG_SPRING;
+    return tile == JG_SOLID || tile == JG_PLATFORM || tile == JG_SPRING ||
+           tile == JG_BRICK || tile == JG_ITEM_BLOCK || tile == JG_USED_BLOCK ||
+           tile == JG_PIPE;
 }
 
 static bool overlap(int32_t ax, int32_t ay, int32_t aw, int32_t ah,
@@ -54,6 +56,80 @@ static void respawn(jg_game_t *g)
     g->player.vy = 0;
     g->player.on_ground = false;
     g->player.on_mover = -1;
+}
+
+static void spawn_item(jg_game_t *g, int tx, int ty)
+{
+    if (g->item_count >= JG_MAX_ITEMS) return;
+    jg_item_t *item = &g->items[g->item_count++];
+    item->x = ((int32_t)tx * JG_TILE + (JG_TILE - JG_ITEM_SIZE) / 2) << FP_SHIFT;
+    item->y = ((int32_t)ty * JG_TILE - JG_ITEM_SIZE) << FP_SHIFT;
+    item->vx = FP(0.5);
+    item->vy = 0;
+    item->active = true;
+}
+
+static void hit_block(jg_game_t *g, int tx, int ty)
+{
+    size_t idx = (size_t)ty * g->width + tx;
+    uint8_t tile = g->tiles[idx];
+    if (tile == JG_BRICK) {
+        g->tiles[idx] = JG_EMPTY;
+        g->score += 50;
+        touch(g);
+    } else if (tile == JG_ITEM_BLOCK) {
+        g->tiles[idx] = JG_USED_BLOCK;
+        spawn_item(g, tx, ty);
+        touch(g);
+    }
+}
+
+static void update_items(jg_game_t *g)
+{
+    for (uint8_t i = 0; i < g->item_count; ++i) {
+        jg_item_t *item = &g->items[i];
+        if (!item->active) continue;
+
+        item->x += item->vx;
+        int left = FP_TO_TILE(item->x);
+        int right = FP_TO_TILE(item->x + JG_ITEM_SIZE * FP_ONE - 1);
+        int mid_y = FP_TO_TILE(item->y + JG_ITEM_SIZE * FP_ONE / 2);
+        if (item->vx > 0 && is_solid(tile_at(g, right, mid_y))) {
+            item->x = ((int32_t)right * JG_TILE << FP_SHIFT) -
+                      JG_ITEM_SIZE * FP_ONE;
+            item->vx = -item->vx;
+        } else if (item->vx < 0 && is_solid(tile_at(g, left, mid_y))) {
+            item->x = ((int32_t)(left + 1) * JG_TILE) << FP_SHIFT;
+            item->vx = -item->vx;
+        }
+
+        item->y += item->vy;
+        item->vy += GRAVITY;
+        if (item->vy > MAX_FALL) item->vy = MAX_FALL;
+        if (item->vy > 0) {
+            int bottom = FP_TO_TILE(item->y + JG_ITEM_SIZE * FP_ONE - 1);
+            int mid_x = FP_TO_TILE(item->x + JG_ITEM_SIZE * FP_ONE / 2);
+            if (is_solid(tile_at(g, mid_x, bottom))) {
+                item->y = ((int32_t)bottom * JG_TILE << FP_SHIFT) -
+                          JG_ITEM_SIZE * FP_ONE;
+                item->vy = 0;
+            }
+        }
+
+        if ((item->y >> FP_SHIFT) > g->height * JG_TILE + 32) {
+            item->active = false;
+            continue;
+        }
+        if (overlap(g->player.x, g->player.y,
+                    JG_PLAYER_W * FP_ONE, JG_PLAYER_H * FP_ONE,
+                    item->x, item->y,
+                    JG_ITEM_SIZE * FP_ONE, JG_ITEM_SIZE * FP_ONE)) {
+            item->active = false;
+            g->shield = true;
+            g->score += 300;
+            touch(g);
+        }
+    }
 }
 
 static void die(jg_game_t *g, uint32_t now)
@@ -168,6 +244,8 @@ static void move_y(jg_game_t *g, int32_t dy)
             } else if (dy < 0) {
                 p->y = ((int32_t)(ty + 1) * JG_TILE) << FP_SHIFT;
                 p->vy = 0;
+                if (tile == JG_BRICK || tile == JG_ITEM_BLOCK)
+                    hit_block(g, tx, ty);
             }
             hit = true;
             break;
@@ -230,6 +308,12 @@ static bool enemy_collision(jg_game_t *g, uint32_t now)
             g->player.vy = -FP(3.5);
             g->score += 200;
             touch(g);
+        } else if (g->shield) {
+            g->shield = false;
+            e->alive = false;
+            g->player.vy = -FP(3.0);
+            g->score += 100;
+            touch(g);
         } else {
             die(g, now);
             return true;
@@ -265,8 +349,14 @@ static bool collect_tiles(jg_game_t *g, uint32_t now)
                 touch(g);
                 return true;
             } else if (tile == JG_SPIKE) {
-                die(g, now);
-                return true;
+                if (g->shield) {
+                    g->shield = false;
+                    g->tiles[idx] = JG_EMPTY;
+                    touch(g);
+                } else {
+                    die(g, now);
+                    return true;
+                }
             }
         }
     }
@@ -284,6 +374,7 @@ void jg_start(jg_game_t *g, uint8_t level, uint32_t now)
     g->width = l->width;
     g->height = l->height;
     g->lives = 3;
+    g->shield = false;
     g->start_ms = now;
     g->revision = 1;
     g->player.on_mover = -1;
@@ -415,6 +506,7 @@ jg_action_t jg_step(jg_game_t *g, uint32_t buttons, uint8_t dir, uint32_t now)
 
     move_x(g, g->player.vx);
     move_y(g, g->player.vy);
+    update_items(g);
 
     update_enemies(g);
     if (enemy_collision(g, now)) return JG_ACTION_NONE;

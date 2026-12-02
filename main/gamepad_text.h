@@ -136,6 +136,7 @@
 #define TXT_JUMP_LEVEL_FOOTER2 "长按确定返回主菜单"
 #define TXT_JUMP_COINS "金币 %u"
 #define TXT_JUMP_LIVES "生命 %u"
+#define TXT_JUMP_SHIELD "盾"
 #define TXT_JUMP_TIME "时间 %lu 秒"
 #define TXT_JUMP_PAUSED "已暂停"
 #define TXT_JUMP_PAUSED_HINT "按 + 或工牌确定继续"
