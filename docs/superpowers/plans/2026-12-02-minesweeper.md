@@ -458,7 +458,7 @@ git commit -m "feat(minesweeper): persist best times in NVS"
 
 - [ ] **Step 1: Add the Minesweeper and menu copy**
 
-Add the exact Chinese strings from the zh_CN plan Task 4 to `main/gamepad_text.h`. Use distinct macro names such as `TXT_MENU_TITLE`, `TXT_MENU_GAMEPAD`, `TXT_MENU_MINESWEEPER`, `TXT_MS_TITLE`, `TXT_MS_EASY`, `TXT_MS_MEDIUM`, `TXT_MS_HARD`, `TXT_MS_RESUME`, `TXT_MS_TIME`, `TXT_MS_REMAINING`, `TXT_MS_PAUSED`, `TXT_MS_WON`, `TXT_MS_LOST`, `TXT_MS_NEW_RECORD`, `TXT_MS_NEED_GAMEPAD`, `TXT_MS_DISCONNECTED`, `TXT_LIST_MENU`.
+Add the exact Chinese strings from the zh_CN plan Task 4 to `main/gamepad_text.h`. Use distinct macro names such as `TXT_MENU_TITLE`, `TXT_MENU_GAMEPAD`, `TXT_MENU_MINESWEEPER`, `TXT_MS_TITLE`, `TXT_MS_EASY`, `TXT_MS_MEDIUM`, `TXT_MS_HARD`, `TXT_MS_RESUME`, `TXT_MS_TIME`, `TXT_MS_REMAINING`, `TXT_MS_PAUSED`, `TXT_MS_WON`, `TXT_MS_LOST`, `TXT_MS_NEW_RECORD`, `TXT_MS_NOT_CONNECTED`, `TXT_MS_DISCONNECTED`, `TXT_LIST_MENU`.
 
 - [ ] **Step 2: Regenerate fonts and verify coverage**
 
@@ -525,10 +525,10 @@ Expected: `Project build complete.`
 - Modify: `main/CMakeLists.txt`
 
 **Interfaces:**
-- `typedef enum { MS_VIEW_NEED_GAMEPAD, MS_VIEW_DIFFICULTY, MS_VIEW_GAME } ms_view_page_t;`
+- `typedef enum { MS_VIEW_CONNECT, MS_VIEW_DIFFICULTY, MS_VIEW_GAME } ms_view_page_t;`
 - `void ms_view_init(void);`
 - `void ms_view_activate(void);`
-- `void ms_view_render(ms_view_page_t page, const ms_game_t *game, unsigned difficulty_selected, const uint32_t best[MS_LEVEL_COUNT], bool has_game, bool new_record, int battery, uint32_t now, bool connected);`
+- `void ms_view_render(ms_view_page_t page, const ms_game_t *game, unsigned difficulty_selected, const gamepad_ui_t *pad, unsigned connect_selected, const uint32_t best[MS_LEVEL_COUNT], bool has_game, bool new_record, int battery, uint32_t now, bool connected);`
 
 **Layout:**
 
@@ -594,7 +594,7 @@ static void board_draw(lv_event_t *e)
 
 - [ ] **Step 2: Implement the view pages**
 
-Create a screen, a need-gamepad page, a difficulty page with four row boxes, and a game page with header, status line, board, footer, and one overlay. The overlay shows pause, win/lose, or disconnect text and hints. `ms_view_render` copies `*game` into the static snapshot, shows the active page, updates text, sets the board position/size for the level, and calls `lv_obj_invalidate(s_board)` when the revision or level changes.
+Create a screen, a connection page with scan rows, a difficulty page with four row boxes, and a game page with header, status line, board, footer, and one overlay. The overlay shows pause, win/lose, or disconnect text and hints. `ms_view_render` copies `*game` into the static snapshot, shows the active page, updates text, sets the board position/size for the level, and calls `lv_obj_invalidate(s_board)` when the revision or level changes.
 
 - [ ] **Step 3: Add sources, build, commit**
 
@@ -617,7 +617,7 @@ Expected: `Project build complete.`
 **Interfaces:**
 - Modes: `APP_MODE_MENU`, `APP_MODE_GAMEPAD`, `APP_MODE_MINESWEEPER`.
 - Menu selection 0=gamepad, 1=minesweeper.
-- Minesweeper page state: need-gamepad, difficulty, game.
+- Minesweeper page state: connect, difficulty, game.
 - Best-time cache and new-record flag.
 
 - [ ] **Step 1: Add the mode state and view initialization**
@@ -639,7 +639,7 @@ Initialize `app_menu_view`, `gamepad_view`, and `ms_view`, then activate the men
 
 - Menu: Up/Down changes `s_menu_selected`; OK enters gamepad or Minesweeper; long OK does nothing.
 - Gamepad: call `gamepad_ui_key`; if `action.menu`, switch to menu; if `action.send`, send the BLE command.
-- Minesweeper need-gamepad: OK enters gamepad mode; long OK enters menu.
+- Minesweeper connection page: Up/Down selects; OK connects or refreshes; long OK enters the menu; connection success automatically opens the difficulty page.
 - Minesweeper difficulty: Up/Down selects; OK resumes or starts; long OK enters menu.
 - Minesweeper game: OK short toggles pause; long OK enters menu.
 
@@ -672,7 +672,7 @@ else ms_view_render(s_ms_page, &s_ms, s_ms_selected, s_best, s_ms_has_game,
 
 - [ ] **Step 5: Handle disconnect**
 
-If the controller is not ready while in a Minesweeper game, pause the game and pass `connected=false` to the view. OK enters gamepad mode; long OK enters the menu. The game remains in memory.
+If the controller is not ready while in a Minesweeper game, pause the game and pass `connected=false` to the view. OK opens the Minesweeper connection page; long OK enters the menu. The game remains in memory.
 
 - [ ] **Step 6: Build and run the static gate**
 
@@ -708,7 +708,7 @@ Flash app-only to the device, then verify the device matrix from the spec:
 
 1. Main menu and gamepad status.
 2. Gamepad "Back to main menu" row.
-3. No-controller prompt.
+3. Minesweeper connection page appears without a controller; scan, refresh, show-all, and connect work.
 4. Difficulty page and best times.
 5. Easy game: first-click safety, cursor/repeat, A/B/X/Y, timer, mine count.
 6. Pause/resume, `-` difficulty with resume row, long OK menu.

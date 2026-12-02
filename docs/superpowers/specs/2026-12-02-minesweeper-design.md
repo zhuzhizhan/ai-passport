@@ -29,7 +29,7 @@ Minesweeper adds a second application without coupling game rules to BLE or LVGL
 | Topic | Decision |
 | --- | --- |
 | Entry | New main menu with Gamepad Test and Minesweeper. |
-| Gamepad requirement | Minesweeper requires a ready controller; without one it shows a prompt and a shortcut to the gamepad flow. |
+| Gamepad requirement | Minesweeper has its own scan/select/pair connection page; without a ready controller it opens this page. |
 | Difficulty | Three fixed levels: Easy 9x9/10 mines, Medium 12x12/25, Hard 16x16/40. |
 | Controller mapping | D-pad or left stick moves; A reveals; B flags; X chords; Y restarts. |
 | Pause/back | `+` or badge OK short press pauses; `-` returns to the difficulty page; badge OK long press returns to the main menu. |
@@ -146,7 +146,9 @@ Maximum board storage is 16x16. Cell state, mine flag, and adjacent count use fi
 
 ### 7.3 Minesweeper entry
 
-- Without a ready controller: show "Connect a gamepad first", OK enters the gamepad flow, long OK returns to the menu.
+- Without a ready controller: open the Minesweeper connection page with scan results, pairing hints, a refresh row, and a show-all filter.
+- Up/Down selects; OK connects or refreshes; long OK returns to the menu.
+- Connection success automatically returns to the difficulty page.
 - Difficulty page: three rows with level, board, mines, and best time; a resume row appears when a game is retained.
 - Up/Down selects; OK starts or resumes; long OK returns to the menu.
 
@@ -158,7 +160,7 @@ Maximum board storage is 16x16. Cell state, mine flag, and adjacent count use fi
 - Footer hints: A reveal, B flag, X chord, Y restart; `+` pause, `-` difficulty, long OK exit.
 - Pause overlay: "Paused" plus resume hint.
 - Result overlay: "Won"/"Lost", elapsed time, "New record" when applicable, restart/difficulty/exit hints.
-- Disconnect overlay: "Gamepad disconnected", OK enters gamepad mode, long OK returns to the menu.
+- Disconnect overlay: "Gamepad disconnected", OK opens the Minesweeper connection page, long OK returns to the menu.
 
 ## 8. Persistence
 
@@ -172,9 +174,9 @@ Maximum board storage is 16x16. Cell state, mine flag, and adjacent count use fi
 
 | Condition | Behavior |
 | --- | --- |
-| No ready controller at Minesweeper entry | Prompt page; OK enters gamepad mode. |
-| Controller disconnects during play | Auto-pause; show disconnect overlay; keep game. |
-| Reconnect after disconnect | Re-enter Minesweeper; resume row restores the game. |
+| No ready controller at Minesweeper entry | Minesweeper connection page; OK connects or refreshes; long OK returns to the menu. |
+| Controller disconnects during play | Auto-pause; show disconnect overlay; OK opens the Minesweeper connection page; keep game. |
+| Reconnect after disconnect | Connection page automatically returns to difficulty; resume row restores the game. |
 | NVS read/write failure | Ignore best time; log warning; game continues. |
 | Invalid move/action | No state change. |
 | Cursor out of bounds | Clamp to board edges. |
@@ -218,7 +220,7 @@ Regenerate fonts after adding Chinese copy and run `tools/check_glyphs.py`.
 
 1. Main menu shows both entries and controller status.
 2. Gamepad device list has "Back to main menu"; existing connect/unpair flows still work.
-3. Minesweeper without a controller shows the prompt.
+3. Minesweeper without a controller opens its own connection page; scan, refresh, show-all, and connect work.
 4. L1241 connects; difficulty page shows three levels and best times.
 5. Easy game: first-click safety, cursor/repeat, A/B/X/Y, timer, mine count.
 6. Pause/resume, `-` to difficulty with resume row, long OK to menu.

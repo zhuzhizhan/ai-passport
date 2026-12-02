@@ -469,7 +469,7 @@ git commit -m "feat(minesweeper): add shared UI helpers and main menu"
 - 修改：`main/CMakeLists.txt`
 
 **接口：**
-- `typedef enum { MS_VIEW_NEED_GAMEPAD, MS_VIEW_DIFFICULTY, MS_VIEW_GAME } ms_view_page_t;`
+- `typedef enum { MS_VIEW_CONNECT, MS_VIEW_DIFFICULTY, MS_VIEW_GAME } ms_view_page_t;`
 - `void ms_view_init(void);`
 - `void ms_view_activate(void);`
 - `void ms_view_render(ms_view_page_t page, const ms_game_t *game, unsigned difficulty_selected, const uint32_t best[MS_LEVEL_COUNT], bool has_game, bool new_record, int battery, uint32_t now, bool connected);`
@@ -491,7 +491,7 @@ git commit -m "feat(minesweeper): add shared UI helpers and main menu"
 
 - [ ] **步骤 2：实现页面**
 
-创建屏幕、需要手柄页、难度页（最多四行：继续 + 三档）、游戏页（页眉、状态行、棋盘、页脚、一个覆盖层）。`ms_view_render` 复制游戏快照、显示当前页、更新文字、按难度设置棋盘大小/位置、按状态显示暂停/胜负/断线覆盖层。
+创建屏幕、连接页（扫描列表/刷新/查看所有设备）、难度页（最多四行：继续 + 三档）、游戏页（页眉、状态行、棋盘、页脚、一个覆盖层）。`ms_view_render` 复制游戏快照、显示当前页、更新文字、按难度设置棋盘大小/位置、按状态显示暂停/胜负/断线覆盖层。
 
 - [ ] **步骤 3：加入源文件、构建、提交**
 
@@ -534,7 +534,7 @@ static bool s_ms_has_game, s_ms_new_record, s_ms_result_saved;
 
 - 主菜单：上/下选择；确定进入；长按无动作。
 - 手柄：调用 `gamepad_ui_key`；`action.menu` 回主菜单；`action.send` 发送 BLE 命令。
-- 扫雷需要手柄页：确定进入手柄模式；长按回主菜单。
+- 扫雷连接页：上/下选择；确定连接或刷新；长按回主菜单；连接成功自动进入难度页。
 - 难度页：上/下选择；确定继续或开始；长按回主菜单。
 - 游戏页：短按确定暂停；长按回主菜单。
 
@@ -565,7 +565,7 @@ else ms_view_render(s_ms_page, &s_ms, s_ms_selected, s_best, s_ms_has_game,
 
 - [ ] **步骤 5：处理断线**
 
-扫雷游戏中手柄未就绪时自动暂停，视图传 `connected=false`。短按确定进入手柄模式，长按确定回主菜单；游戏保留在内存。
+扫雷游戏中手柄未就绪时自动暂停，视图传 `connected=false`。短按确定进入扫雷连接页，长按确定回主菜单；游戏保留在内存。
 
 - [ ] **步骤 6：构建与静态门禁**
 
@@ -599,7 +599,7 @@ git commit -m "feat(minesweeper): integrate menu, modes, and controller input"
 
 1. 主菜单和手柄状态。
 2. 手柄“返回主菜单”行。
-3. 未连接手柄提示。
+3. 未连接手柄时显示扫雷连接页；扫描、刷新、查看所有设备和连接正常。
 4. 难度页与最佳成绩。
 5. 简单局：首击安全、光标/连发、A/B/X/Y、计时、雷数。
 6. 暂停/恢复、`-` 难度页继续行、长按回主菜单。
