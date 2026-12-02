@@ -81,7 +81,7 @@ The existing gamepad host, Minesweeper module/view, and BSP stay unchanged.
   - `E` enemy spawn
   - `P` player spawn
 - At level start, the map is copied into a mutable tile buffer; spawn markers become empty tiles. Enemy and moving-platform spawn tables are stored separately in flash.
-- Levels are authored as 15 strings of 80 characters in `jump_levels.c`.
+- Levels are authored as compact tile rectangles plus point lists (coins, checkpoints, goal, enemies, moving platforms) in `jump_levels.c`, then expanded into the runtime tile buffer at start.
 
 ## 6. Physics and runtime
 
@@ -89,11 +89,11 @@ The existing gamepad host, Minesweeper module/view, and BSP stay unchanged.
 - Fixed-point: 16.16 signed integers.
 - Player hitbox: 10x14 px.
 - Walk speed: 1.0 px/step; run speed: 1.6 px/step.
-- Jump velocity: -3.8 px/step; gravity: 0.22 px/step; max fall: 5.0 px/step.
+- Jump velocity: -4.5 px/step; gravity: 0.20 px/step; max fall: 6.0 px/step.
 - Releasing A while rising cuts upward velocity for variable jump height.
 - Horizontal movement: direct target velocity from direction and run state.
 - Collision: move X, resolve solid tiles and moving platforms; move Y, resolve and set ground state.
-- Spring: landing sets a higher upward velocity (about -5.2 px/step).
+- Spring: landing sets a higher upward velocity (about -6.0 px/step).
 - Coins: collect on overlap, increment coins and score, clear the tile.
 - Spikes and falling below the level cost a life.
 - Enemy: 8x12 px patrol body at about 0.5 px/step; turns at walls or ledges; stomp kills and bounces the player; side contact costs a life.

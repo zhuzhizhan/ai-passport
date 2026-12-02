@@ -52,7 +52,7 @@
 **Interfaces:**
 - Produces `jg_tile_t`, `jg_level_t`, `jg_game_t`, `jg_rect_t`, `jg_point_t`, `jg_enemy_spawn_t`, `jg_mover_spawn_t`.
 - Produces `jg_start`, `jg_restart`, `jg_toggle_pause`, `jg_step`, `jg_elapsed_ms`, `jg_remaining_lives`.
-- Constants: 16 px tiles, 80x15 levels, player 10x14, walk 1.0, run 1.6, jump -3.8, gravity 0.22, max fall 5.0, spring -5.2, enemy 0.5, mover 0.5.
+- Constants: 16 px tiles, 80x15 levels, player 10x14, walk 1.0, run 1.6, jump -4.5, gravity 0.20, max fall 6.0, spring -6.0, enemy 0.5, mover 0.5.
 
 - [ ] **Step 1: Create the public header**
 

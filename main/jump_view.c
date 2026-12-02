@@ -240,7 +240,7 @@ static void build_game_page(void)
     s_board = app_ui_box(s_page_game, 0, 40, 240, 240, C_SKY, 0);
     lv_obj_add_event_cb(s_board, board_draw, LV_EVENT_DRAW_MAIN, NULL);
 
-    s_overlay = app_ui_box(s_page_game, 20, 90, 200, 130, APP_WHITE, 8);
+    s_overlay = app_ui_box(s_page_game, 20, 80, 200, 150, APP_WHITE, 8);
     lv_obj_set_style_border_width(s_overlay, 2, 0);
     lv_obj_set_style_border_color(s_overlay, lv_color_hex(APP_LINE), 0);
     s_overlay_title = app_ui_text(s_overlay, "", &gamepad_cjk_20, APP_INK,
@@ -250,11 +250,11 @@ static void build_game_page(void)
     s_overlay_hint = app_ui_text_wrap(s_overlay, "", &gamepad_cjk_16, APP_MUTED,
                                       0, 0, 184);
     lv_obj_set_style_text_align(s_overlay_hint, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(s_overlay_hint, LV_ALIGN_TOP_MID, 0, 44);
+    lv_obj_align(s_overlay_hint, LV_ALIGN_TOP_MID, 0, 40);
     s_overlay_extra = app_ui_text_wrap(s_overlay, "", &gamepad_cjk_16, APP_MUTED,
                                        0, 0, 184);
     lv_obj_set_style_text_align(s_overlay_extra, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(s_overlay_extra, LV_ALIGN_TOP_MID, 0, 76);
+    lv_obj_align(s_overlay_extra, LV_ALIGN_TOP_MID, 0, 110);
 
     app_ui_footer(s_page_game, TXT_JUMP_FOOTER_GAME, TXT_JUMP_FOOTER_GAME2);
 }
@@ -424,17 +424,17 @@ static void update_game(const jg_game_t *game, uint32_t now, bool new_record,
     } else if (game->paused) {
         show_overlay(TXT_JUMP_PAUSED, TXT_JUMP_PAUSED_HINT, NULL, APP_BLUE);
     } else if (game->completed) {
-        char result[96];
+        char result[40];
         snprintf(result, sizeof(result), TXT_JUMP_RESULT_TIME,
                  (unsigned long)(jg_elapsed_ms(game, now) / 1000));
-        char score[96];
+        char score[48];
         snprintf(score, sizeof(score), TXT_JUMP_RESULT_COINS,
                  (unsigned)game->coins, (unsigned)game->score);
-        show_overlay(TXT_JUMP_CLEAR, result,
-                     new_record ? TXT_JUMP_NEW_RECORD : score, APP_GREEN);
-        if (new_record) {
-            lv_label_set_text_fmt(s_overlay_hint, "%s\n%s", result, score);
-        }
+        char hint[96];
+        snprintf(hint, sizeof(hint), "%s\n%s", result, score);
+        show_overlay(TXT_JUMP_CLEAR, hint,
+                     new_record ? TXT_JUMP_NEW_RECORD : TXT_JUMP_RESULT_HINT,
+                     APP_GREEN);
     } else if (game->game_over) {
         show_overlay(TXT_JUMP_GAME_OVER, TXT_JUMP_GAMEOVER_HINT, NULL, APP_RED);
     } else {
