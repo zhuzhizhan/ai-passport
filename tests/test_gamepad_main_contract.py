@@ -38,9 +38,16 @@ class GamepadMainContractTest(unittest.TestCase):
             self.assertNotIn("gamepad_hid_command(", body)
             self.assertNotIn("bsp_lvgl_", body)
 
-    def test_app_task_owns_ui_and_ble_commands(self) -> None:
+    def test_app_task_dispatches_by_mode(self) -> None:
         body = function_body(self.main, "app_task")
         self.assertIn("gamepad_ui_event(", body)
+        self.assertIn("menu_key(", body)
+        self.assertIn("gamepad_key(", body)
+        self.assertIn("ms_key(", body)
+        self.assertIn("ms_tick(", body)
+
+    def test_gamepad_key_owns_ui_and_ble_commands(self) -> None:
+        body = function_body(self.main, "gamepad_key")
         self.assertIn("gamepad_ui_key(", body)
         self.assertIn("gamepad_hid_command(", body)
 

@@ -1,3 +1,4 @@
+#include "app_menu_view.h"
 #include "bsp_battery.h"
 #include "bsp_button.h"
 #include "bsp_display.h"
@@ -6,7 +7,11 @@
 #include "gamepad_text.h"
 #include "gamepad_ui.h"
 #include "gamepad_view.h"
+#include "minesweeper.h"
+#include "minesweeper_store.h"
+#include "minesweeper_view.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -16,7 +21,9 @@ static const char *TAG = "gamepad";
 #define APP_QUEUE_DEPTH 32
 #define APP_TICK_MS 50
 
+typedef enum { APP_MODE_MENU, APP_MODE_GAMEPAD, APP_MODE_MINESWEEPER } app_mode_t;
 typedef enum { APP_MSG_BLE, APP_MSG_KEY } app_msg_type_t;
+
 typedef struct {
     app_msg_type_t type;
     union {
@@ -32,6 +39,17 @@ static uint32_t s_battery_ms;
 static portMUX_TYPE s_drop_lock = portMUX_INITIALIZER_UNLOCKED;
 static unsigned s_drops;
 
+static app_mode_t s_mode = APP_MODE_MENU;
+static unsigned s_menu_selected;
+static ms_game_t s_ms;
+static ms_view_page_t s_ms_page = MS_VIEW_DIFFICULTY;
+static unsigned s_ms_selected;
+static uint32_t s_best[MS_LEVEL_COUNT];
+static bool s_ms_has_game;
+static bool s_ms_new_record;
+static bool s_ms_result_saved;
+static bool s_ms_disconnected;
+
 static void note_drop(void)
 {
     portENTER_CRITICAL(&s_drop_lock);
@@ -40,6 +58,16 @@ static void note_drop(void)
 }
 
 static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+
+static void enter_mode(app_mode_t mode)
+{
+    s_mode = mode;
+    if (!bsp_lvgl_lock(100)) return;
+    if (mode == APP_MODE_MENU) app_menu_view_activate();
+    else if (mode == APP_MODE_GAMEPAD) gamepad_view_activate();
+    else ms_view_activate();
+    bsp_lvgl_unlock();
+}
 
 static void on_gamepad_event(const gamepad_event_t *event)
 {
@@ -63,10 +91,16 @@ static void refresh(uint32_t now)
         s_battery = bsp_battery_soc();
         s_battery_ms = now;
     }
-    if (bsp_lvgl_lock(100)) {
+    if (!bsp_lvgl_lock(100)) return;
+    if (s_mode == APP_MODE_MENU) {
+        app_menu_view_update(s_menu_selected, s_battery, gamepad_ui_ready(&s_ui));
+    } else if (s_mode == APP_MODE_GAMEPAD) {
         gamepad_view_update(&s_ui, s_battery, now);
-        bsp_lvgl_unlock();
+    } else {
+        ms_view_render(s_ms_page, &s_ms, s_ms_selected, s_best, s_ms_has_game,
+                       s_ms_new_record, s_battery, now, gamepad_ui_ready(&s_ui));
     }
+    bsp_lvgl_unlock();
 }
 
 static int key_index(bsp_btn_t btn, bsp_btn_ev_t ev, bool *long_press)
@@ -77,6 +111,156 @@ static int key_index(bsp_btn_t btn, bsp_btn_ev_t ev, bool *long_press)
     if (btn == BSP_BTN_DOWN) return 1;
     if (btn == BSP_BTN_OK) return 2;
     return -1;
+}
+
+static void start_game(ms_level_t level, uint32_t now)
+{
+    ms_start(&s_ms, level, esp_random(), now);
+    s_ms_has_game = true;
+    s_ms_new_record = false;
+    s_ms_result_saved = false;
+    s_ms_disconnected = false;
+    s_ms_page = MS_VIEW_GAME;
+    s_ms_selected = 0;
+}
+
+static void resume_game(uint32_t now)
+{
+    if (s_ms.paused) ms_toggle_pause(&s_ms, now);
+    s_ms_disconnected = false;
+    s_ms_page = MS_VIEW_GAME;
+    s_ms_selected = 0;
+}
+
+static void back_to_difficulty(uint32_t now)
+{
+    if (s_ms.status == MS_PLAYING && !s_ms.paused) ms_toggle_pause(&s_ms, now);
+    s_ms_page = MS_VIEW_DIFFICULTY;
+    s_ms_selected = 0;
+}
+
+static void menu_key(int key, bool long_press)
+{
+    if (long_press) return;
+    if (key == 0 || key == 1) {
+        s_menu_selected = (s_menu_selected + 1) % 2;
+    } else if (key == 2) {
+        if (s_menu_selected == 0) {
+            enter_mode(APP_MODE_GAMEPAD);
+        } else {
+            s_ms_page = gamepad_ui_ready(&s_ui) ? MS_VIEW_DIFFICULTY
+                                               : MS_VIEW_NEED_GAMEPAD;
+            s_ms_selected = 0;
+            enter_mode(APP_MODE_MINESWEEPER);
+        }
+    }
+}
+
+static void gamepad_key(int key, bool long_press)
+{
+    ui_action_t action = gamepad_ui_key(&s_ui, key, long_press);
+    if (action.menu) {
+        enter_mode(APP_MODE_MENU);
+        return;
+    }
+    if (action.send && !gamepad_hid_command(action.command, &action.peer)) {
+        ESP_LOGW(TAG, "BLE command queue busy");
+    }
+}
+
+static unsigned difficulty_rows(void)
+{
+    return s_ms_has_game ? 4 : 3;
+}
+
+static void ms_key(int key, bool long_press, uint32_t now)
+{
+    if (long_press && key == 2) {
+        if (s_ms_page == MS_VIEW_GAME && s_ms.status == MS_PLAYING && !s_ms.paused)
+            ms_toggle_pause(&s_ms, now);
+        enter_mode(APP_MODE_MENU);
+        return;
+    }
+
+    if (s_ms_page == MS_VIEW_NEED_GAMEPAD) {
+        if (key == 2 && !long_press) enter_mode(APP_MODE_GAMEPAD);
+        return;
+    }
+
+    if (s_ms_page == MS_VIEW_DIFFICULTY) {
+        unsigned rows = difficulty_rows();
+        if (s_ms_selected >= rows) s_ms_selected = rows - 1;
+        if (!long_press && (key == 0 || key == 1)) {
+            if (key == 0) s_ms_selected = (s_ms_selected + rows - 1) % rows;
+            else s_ms_selected = (s_ms_selected + 1) % rows;
+        } else if (!long_press && key == 2) {
+            if (s_ms_has_game && s_ms_selected == 0) {
+                resume_game(now);
+            } else {
+                unsigned level = s_ms_selected - (s_ms_has_game ? 1 : 0);
+                start_game((ms_level_t)level, now);
+            }
+        }
+        return;
+    }
+
+    if (key == 2 && !long_press) {
+        if (!gamepad_ui_ready(&s_ui)) {
+            enter_mode(APP_MODE_GAMEPAD);
+            return;
+        }
+        ms_toggle_pause(&s_ms, now);
+    }
+}
+
+static void ms_tick(uint32_t now)
+{
+    if (s_mode != APP_MODE_MINESWEEPER || s_ms_page != MS_VIEW_GAME) return;
+
+    bool ready = gamepad_ui_ready(&s_ui);
+    if (!ready) {
+        if (!s_ms_disconnected) {
+            if (s_ms.status == MS_PLAYING && !s_ms.paused)
+                ms_toggle_pause(&s_ms, now);
+            s_ms_disconnected = true;
+        }
+        return;
+    }
+    s_ms_disconnected = false;
+
+    uint32_t buttons = s_ui.decoded ? s_ui.input.buttons : 0;
+    uint8_t dir = gamepad_ui_dpad(&s_ui);
+    int dx = gamepad_ui_axis(&s_ui, 0, 100);
+    int dy = gamepad_ui_axis(&s_ui, 1, 100);
+    if (dx < -30) dir |= 8;
+    else if (dx > 30) dir |= 4;
+    if (dy < -30) dir |= 1;
+    else if (dy > 30) dir |= 2;
+
+    ms_action_t action = ms_input(&s_ms, buttons, dir, now);
+    if (action == MS_ACTION_BACK) {
+        back_to_difficulty(now);
+        return;
+    }
+
+    if (s_ms.status == MS_PLAYING && s_ms.revealed == 0) {
+        s_ms_result_saved = false;
+        s_ms_new_record = false;
+    }
+    if (s_ms.status == MS_WON && !s_ms_result_saved) {
+        uint32_t seconds = ms_elapsed_ms(&s_ms, now) / 1000;
+        if (s_best[s_ms.level] == 0 || seconds < s_best[s_ms.level]) {
+            s_best[s_ms.level] = seconds;
+            s_ms_new_record = true;
+            esp_err_t err = ms_store_save(s_ms.level, seconds);
+            if (err != ESP_OK)
+                ESP_LOGW(TAG, "best time save failed: %s", esp_err_to_name(err));
+        }
+        s_ms_result_saved = true;
+    } else if (s_ms.status == MS_LOST) {
+        s_ms_new_record = false;
+        s_ms_result_saved = true;
+    }
 }
 
 static void app_task(void *arg)
@@ -92,13 +276,12 @@ static void app_task(void *arg)
             bool long_press = false;
             int key = key_index(msg.u.key.btn, msg.u.key.ev, &long_press);
             if (key >= 0) {
-                ui_action_t action = gamepad_ui_key(&s_ui, key, long_press);
-                if (action.send &&
-                    !gamepad_hid_command(action.command, &action.peer)) {
-                    ESP_LOGW(TAG, "BLE command queue busy");
-                }
+                if (s_mode == APP_MODE_MENU) menu_key(key, long_press);
+                else if (s_mode == APP_MODE_GAMEPAD) gamepad_key(key, long_press);
+                else ms_key(key, long_press, now);
             }
         }
+        ms_tick(now);
         refresh(now);
 
         unsigned drops;
@@ -138,12 +321,15 @@ void app_main(void)
     }
     (void)bsp_battery_init();
     gamepad_ui_init(&s_ui);
+    ms_start(&s_ms, MS_EASY, 1, 0);
 
     if (!bsp_lvgl_lock(1000)) {
         ESP_LOGE(TAG, "LVGL lock failed");
         return;
     }
+    app_menu_view_init();
     gamepad_view_init();
+    ms_view_init();
     bsp_lvgl_unlock();
 
     if (xTaskCreate(app_task, "gamepad_app", 6144, NULL, 5, NULL) != pdPASS) {
@@ -152,11 +338,17 @@ void app_main(void)
     }
 
     esp_err_t err = gamepad_hid_start(on_gamepad_event);
+    ms_store_load_all(s_best);
     if (err != ESP_OK) {
+        s_mode = APP_MODE_GAMEPAD;
         if (bsp_lvgl_lock(1000)) {
+            gamepad_view_activate();
             gamepad_view_show_error(TXT_ERR_BLE);
             bsp_lvgl_unlock();
         }
         ESP_LOGE(TAG, "BLE start failed: %s", esp_err_to_name(err));
+        return;
     }
+
+    enter_mode(APP_MODE_MENU);
 }
