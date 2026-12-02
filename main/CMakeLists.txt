@@ -11,6 +11,9 @@ idf_component_register(
          "app_ui.c"
          "app_menu_view.c"
          "minesweeper_view.c"
+         "jump_game.c"
+         "jump_levels.c"
+         "jump_store.c"
     INCLUDE_DIRS "."
     REQUIRES bsp bt esp_hw_support esp_timer nvs_flash
 )
