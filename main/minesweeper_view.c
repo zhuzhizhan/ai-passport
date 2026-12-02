@@ -33,6 +33,7 @@ static ms_game_t s_game;
 static uint32_t s_draw_revision;
 static int s_draw_level = -1;
 static uint32_t s_last_seconds = UINT32_MAX;
+static ms_view_page_t s_last_page = MS_VIEW_NEED_GAMEPAD;
 
 static const char *const s_level_name[MS_LEVEL_COUNT] = {
     TXT_MS_EASY, TXT_MS_MEDIUM, TXT_MS_HARD,
@@ -148,7 +149,7 @@ static void build_need_page(void)
 {
     s_page_need = app_ui_box(s_screen, 0, 0, 240, 320, APP_BG, 0);
     lv_obj_add_flag(s_page_need, LV_OBJ_FLAG_HIDDEN);
-    app_ui_header(s_page_need, TXT_MS_TITLE, TXT_BADGE_ERROR, APP_RED, NULL, NULL);
+    app_ui_header(s_page_need, TXT_MS_TITLE, TXT_MS_NOT_CONNECTED, APP_RED, NULL, NULL);
 
     lv_obj_t *card = app_ui_box(s_page_need, 20, 96, 200, 116, APP_WHITE, 8);
     lv_obj_t *title = app_ui_text(card, TXT_MS_NEED_TITLE, &gamepad_cjk_20,
@@ -291,7 +292,7 @@ static void update_game(const ms_game_t *game, uint32_t now, bool new_record,
     const char *badge = TXT_MS_STATUS_PLAYING;
     uint32_t badge_color = APP_BLUE;
     if (!connected) {
-        badge = TXT_BADGE_ERROR;
+        badge = TXT_MS_NOT_CONNECTED;
         badge_color = APP_RED;
     } else if (game->status == MS_WON) {
         badge = TXT_MS_STATUS_WON;
@@ -361,6 +362,9 @@ void ms_view_render(ms_view_page_t page, const ms_game_t *game,
     lv_obj_add_flag(s_page_diff, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(s_page_game, LV_OBJ_FLAG_HIDDEN);
 
+    bool page_changed = s_last_page != page;
+    s_last_page = page;
+    if (page_changed) s_draw_revision = 0;
     if (page == MS_VIEW_NEED_GAMEPAD) {
         lv_obj_remove_flag(s_page_need, LV_OBJ_FLAG_HIDDEN);
     } else if (page == MS_VIEW_DIFFICULTY) {

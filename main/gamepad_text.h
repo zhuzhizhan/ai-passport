@@ -99,6 +99,7 @@
 #define TXT_MS_NO_BEST "最佳 --"
 #define TXT_MS_FOOTER_DIFFICULTY "上下选择 · 确定开始"
 #define TXT_MS_FOOTER_DIFFICULTY2 "长按确定返回主菜单"
+#define TXT_MS_NOT_CONNECTED "未连接"
 #define TXT_MS_NEED_TITLE "请先连接手柄"
 #define TXT_MS_NEED_HINT "短按确定去连接"
 #define TXT_MS_NEED_FOOTER "长按确定返回主菜单"

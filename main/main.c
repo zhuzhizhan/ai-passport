@@ -97,8 +97,15 @@ static void refresh(uint32_t now)
     } else if (s_mode == APP_MODE_GAMEPAD) {
         gamepad_view_update(&s_ui, s_battery, now);
     } else {
+        bool ready = gamepad_ui_ready(&s_ui);
+        if (s_ms_page == MS_VIEW_NEED_GAMEPAD && ready) {
+            s_ms_page = MS_VIEW_DIFFICULTY;
+            s_ms_selected = 0;
+        } else if (s_ms_page == MS_VIEW_DIFFICULTY && !ready) {
+            s_ms_page = MS_VIEW_NEED_GAMEPAD;
+        }
         ms_view_render(s_ms_page, &s_ms, s_ms_selected, s_best, s_ms_has_game,
-                       s_ms_new_record, s_battery, now, gamepad_ui_ready(&s_ui));
+                       s_ms_new_record, s_battery, now, ready);
     }
     bsp_lvgl_unlock();
 }

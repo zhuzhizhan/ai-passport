@@ -28,6 +28,8 @@ static uint32_t next_seed(uint32_t seed)
     return x ? x : 0x9e3779b9u;
 }
 
+static uint32_t s_revision_counter;
+
 static unsigned cell_count(const ms_game_t *g)
 {
     return (unsigned)g->width * g->height;
@@ -161,7 +163,7 @@ void ms_start(ms_game_t *g, ms_level_t level, uint32_t seed, uint32_t now)
     g->cy = g->height / 2;
     g->status = MS_PLAYING;
     g->seed = seed ? seed : 0x9e3779b9u;
-    g->revision = 1;
+    g->revision = ++s_revision_counter;
 }
 
 void ms_restart(ms_game_t *g, uint32_t now)
