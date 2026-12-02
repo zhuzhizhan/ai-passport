@@ -713,8 +713,8 @@ git commit -m "feat(gamepad): add Chinese copy and generated LVGL fonts"
 | Stick discs | centers (68,96) and (172,96), 64x64 |
 | Shoulder row | x=16 + i*53, y=150, 50x24 |
 | D-pad | up (50,178), down (50,226), left (24,202), right (76,202), 24x24 |
-| Face buttons | A(206,206), B(180,232), X(180,180), Y(154,206), 26x26 circles |
-| Small row | x=16 + i*53, y=254, 50x20 |
+| Face buttons | A(206,206), B(180,230), X(180,180), Y(154,206), 26x26 circles |
+| Small row | x=16 + i*53, y=258, 50x20 |
 | Raw cells | x=15 + col*71, y=120 + row*20, 68x18 |
 | Live graph container | x=0, y=62, 240x216 |
 | Raw container | x=0, y=62, 240x216 |
