@@ -6,6 +6,8 @@ idf_component_register(
          "hid_input.c"
          "gamepad_ui.c"
          "gamepad_view.c"
+         "minesweeper.c"
+         "minesweeper_store.c"
     INCLUDE_DIRS "."
     REQUIRES bsp bt esp_hw_support esp_timer nvs_flash
 )
